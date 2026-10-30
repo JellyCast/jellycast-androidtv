@@ -1,12 +1,14 @@
 package nl.jellycast.mobile.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,20 +16,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -41,7 +45,6 @@ import kotlin.math.roundToInt
 import nl.jellycast.core.model.PlayableItem
 import nl.jellycast.core.network.withFillWidth
 import nl.jellycast.mobile.R
-import nl.jellycast.mobile.core.designsystem.component.AccentButton
 import nl.jellycast.mobile.core.designsystem.component.ArtworkImage
 import nl.jellycast.mobile.core.designsystem.component.pressable
 import nl.jellycast.mobile.core.designsystem.theme.JellyCastColors
@@ -51,14 +54,14 @@ private const val CARD_HEIGHT_PER_WIDTH = 1.25f
 private const val BANNER_HEIGHT_PER_WIDTH = 9f / 16f
 private const val BANNER_MAX_HEIGHT_FRACTION = 0.5f
 private const val BANNER_TEXT_FRACTION = 0.45f
-private val CardShape = RoundedCornerShape(12.dp)
-private val BannerShape = RoundedCornerShape(16.dp)
 private val LogoMaxWidth = 360.dp
 private val LogoMaxHeight = 110.dp
+private val BannerTextBottom = 36.dp
 
 /**
- * The top of Home: on a phone one large poster, on a tablet a wide backdrop to swipe through a
- * few titles. Both with Play and Info.
+ * The top of Home, from the top edge of the screen like a detail: on a phone one large poster, on
+ * a tablet a wide backdrop to swipe through a few titles. Tapping it opens the title; Play starts
+ * it.
  */
 @Composable
 internal fun HomeHero(
@@ -70,37 +73,47 @@ internal fun HomeHero(
     onLongPress: (HomeTile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val height = homeHeroHeight(metrics, containerHeight)
     if (metrics.isRegular) {
-        val height =
-            minOf(
-                metrics.contentWidth * BANNER_HEIGHT_PER_WIDTH,
-                containerHeight * BANNER_MAX_HEIGHT_FRACTION,
-            )
         HeroBanner(featured, metrics, height, onPlay, onOpen, onLongPress, modifier)
     } else {
         featured.firstOrNull()?.let {
-            HeroCard(it, metrics, onPlay, onOpen, onLongPress, modifier)
+            HeroCard(it, metrics, height, onPlay, onOpen, onLongPress, modifier)
         }
     }
+}
+
+/** The full width plus the status bar it runs under. */
+@Composable
+internal fun homeHeroHeight(metrics: HomeMetrics, containerHeight: Dp): Dp {
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val width = metrics.fullWidth
+    val image =
+        if (metrics.isRegular) {
+            minOf(width * BANNER_HEIGHT_PER_WIDTH, containerHeight * BANNER_MAX_HEIGHT_FRACTION)
+        } else {
+            width * CARD_HEIGHT_PER_WIDTH
+        }
+    return image + statusBar
 }
 
 @Composable
 private fun HeroCard(
     featured: HomeFeatured,
     metrics: HomeMetrics,
+    height: Dp,
     onPlay: (PlayableItem) -> Unit,
     onOpen: (HomeTile) -> Unit,
     onLongPress: (HomeTile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tile = featured.tile
-    val widthPx = with(LocalDensity.current) { metrics.contentWidth.toPx().roundToInt() }
+    val widthPx = with(LocalDensity.current) { metrics.fullWidth.toPx().roundToInt() }
     Box(
         modifier
-            .padding(horizontal = metrics.margin)
             .fillMaxWidth()
-            .aspectRatio(1f / CARD_HEIGHT_PER_WIDTH)
-            .clip(CardShape)
+            .height(height)
+            .clipToBounds()
             .pressable(onClick = { onOpen(tile) }, onLongClick = { onLongPress(tile) }),
     ) {
         ArtworkImage(
@@ -108,23 +121,14 @@ private fun HeroCard(
             title = tile.title,
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.55f to JellyCastColors.Background.copy(alpha = 0f),
-                        1f to JellyCastColors.Background.copy(alpha = 0.85f),
-                    ),
-                ),
-        )
+        HeroFade()
         Column(
-            Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = metrics.margin),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HeroMeta(tile)
-            HeroButtons(featured, onPlay, onOpen)
+            HeroPlayButton(featured, onPlay)
         }
     }
 }
@@ -142,15 +146,14 @@ private fun HeroBanner(
     val pager = rememberPagerState { featured.size }
     Box(
         modifier
-            .padding(horizontal = metrics.margin)
             .fillMaxWidth()
             .height(height)
-            .clip(BannerShape),
+            .clipToBounds(),
     ) {
         HorizontalPager(pager, Modifier.fillMaxSize(), key = {
             featured[it].tile.contentId
         }) { page ->
-            HeroSlide(featured[page], metrics.contentWidth, onPlay, onOpen, onLongPress)
+            HeroSlide(featured[page], metrics, onPlay, onOpen, onLongPress)
         }
         if (featured.size > 1) {
             PageDots(
@@ -165,12 +168,13 @@ private fun HeroBanner(
 @Composable
 private fun HeroSlide(
     featured: HomeFeatured,
-    width: Dp,
+    metrics: HomeMetrics,
     onPlay: (PlayableItem) -> Unit,
     onOpen: (HomeTile) -> Unit,
     onLongPress: (HomeTile) -> Unit,
 ) {
     val tile = featured.tile
+    val width = metrics.fullWidth
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx().roundToInt() }
     val logoPx = with(density) { LogoMaxWidth.toPx().roundToInt() }
@@ -184,12 +188,13 @@ private fun HeroSlide(
             title = tile.title,
             modifier = Modifier.fillMaxSize(),
         )
+        HeroFade()
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.linearGradient(
-                        0f to JellyCastColors.Background.copy(alpha = 0.9f),
+                        0f to JellyCastColors.Background.copy(alpha = 0.8f),
                         0.6f to JellyCastColors.Background.copy(alpha = 0f),
                         start = Offset(0f, Float.POSITIVE_INFINITY),
                         end = Offset(Float.POSITIVE_INFINITY, 0f),
@@ -199,15 +204,36 @@ private fun HeroSlide(
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .width(width * BANNER_TEXT_FRACTION)
-                .padding(28.dp),
+                .padding(start = metrics.margin, bottom = BannerTextBottom)
+                .width(width * BANNER_TEXT_FRACTION),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HeroLogo(tile, logoPx)
             HeroMeta(tile)
-            HeroButtons(featured, onPlay, onOpen)
+            HeroPlayButton(featured, onPlay)
         }
     }
+}
+
+/**
+ * Darker under the status bar so it stays readable, and into the background at the bottom so the
+ * rows follow on, as on a detail.
+ */
+@Composable
+private fun HeroFade() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to JellyCastColors.Background.copy(alpha = 0.45f),
+                    0.2f to JellyCastColors.Background.copy(alpha = 0f),
+                    0.5f to JellyCastColors.Background.copy(alpha = 0f),
+                    0.8f to JellyCastColors.Background.copy(alpha = 0.75f),
+                    1f to JellyCastColors.Background,
+                ),
+            ),
+    )
 }
 
 /** The logo, fitted in its frame; the title when there is none. */
@@ -244,50 +270,39 @@ private fun HeroMeta(tile: HomeTile) {
     )
 }
 
-/** Play (or Continue) in the accent, Info beside it. */
+/**
+ * Play (or Continue) as an outline, like the play button on a detail, so it doesn't pull the eye
+ * away from browsing.
+ */
 @Composable
-private fun HeroButtons(
-    featured: HomeFeatured,
-    onPlay: (PlayableItem) -> Unit,
-    onOpen: (HomeTile) -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        featured.playable?.let { playable ->
-            AccentButton(
-                title =
-                    stringResource(
-                        if (playable.isInProgress) R.string.home_continue else R.string.home_play,
-                    ),
-                onClick = { onPlay(playable) },
-                modifier = Modifier.weight(1f),
-                icon = R.drawable.ic_play,
-            )
-        }
-        Row(
-            Modifier
-                .weight(1f)
-                .defaultMinSize(minHeight = 52.dp)
-                .clip(CircleShape)
-                .background(JellyCastColors.Rail.copy(alpha = 0.85f))
-                .pressable({ onOpen(featured.tile) })
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_downloads_info),
-                null,
-                Modifier.size(18.dp),
-                tint = JellyCastColors.Text,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.home_info),
-                style = JellyCastText.Headline,
-                color = JellyCastColors.Text,
-                maxLines = 1,
-            )
-        }
+private fun HeroPlayButton(featured: HomeFeatured, onPlay: (PlayableItem) -> Unit) {
+    val playable = featured.playable ?: return
+    Row(
+        Modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.25f))
+            .border(1.5.dp, JellyCastColors.Text.copy(alpha = 0.85f), CircleShape)
+            .pressable({ onPlay(playable) })
+            .padding(horizontal = 22.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_play),
+            null,
+            Modifier.size(16.dp),
+            tint = JellyCastColors.Text,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(
+                if (playable.isInProgress) R.string.home_continue else R.string.home_play,
+            ),
+            style = JellyCastText.Headline,
+            color = JellyCastColors.Text,
+            maxLines = 1,
+        )
     }
 }
 

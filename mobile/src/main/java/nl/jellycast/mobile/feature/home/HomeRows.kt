@@ -62,6 +62,7 @@ internal data class HomeMetrics(
 ) {
     val posterHeight: Dp get() = posterWidth * POSTER_HEIGHT_PER_WIDTH
     val rowGap: Dp get() = if (isRegular) 28.dp else 22.dp
+    val fullWidth: Dp get() = contentWidth + margin * 2
 }
 
 internal fun homeMetrics(width: Dp, isRegular: Boolean): HomeMetrics {

@@ -7,13 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,26 +44,14 @@ private const val SKELETON_POSTERS = 8
 @Composable
 internal fun HomeSkeleton(modifier: Modifier = Modifier) {
     val isRegular = LocalLayout.current.isRegular
-    BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val metrics = homeMetrics(maxWidth, isRegular)
-        val bannerHeight = minOf(metrics.contentWidth * 9f / 16f, maxHeight / 2)
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val heroHeight = homeHeroHeight(metrics, maxHeight - statusBar)
         Column(
-            Modifier.padding(top = if (isRegular) 12.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
         ) {
-            SurfaceBlock(
-                Modifier
-                    .padding(horizontal = metrics.margin)
-                    .fillMaxWidth()
-                    .then(
-                        if (isRegular) {
-                            Modifier.height(bannerHeight)
-                        } else {
-                            Modifier.aspectRatio(0.8f)
-                        },
-                    ),
-                radius = if (isRegular) 16.dp else 12.dp,
-            )
+            SurfaceBlock(Modifier.fillMaxWidth().height(heroHeight), radius = 0.dp)
             repeat(SKELETON_ROWS) {
                 Column(
                     Modifier.padding(start = metrics.margin),

@@ -111,12 +111,12 @@ internal fun HomeContent(
                     )
                 }
         }
-        StatusBarScrim()
+        if (uiState.content !is HomeContent.Ready) StatusBarScrim()
         SyncProblemBar(uiState.syncProblem, onRetry)
     }
 }
 
-/** Tiles scroll under the status bar; a flat strip keeps its icons readable. */
+/** A flat strip under the status bar keeps its icons readable. */
 @Composable
 private fun StatusBarScrim(modifier: Modifier = Modifier) {
     Box(
