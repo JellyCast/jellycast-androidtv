@@ -32,8 +32,8 @@ android {
         applicationId = "nl.jellycast.tv"
         minSdk = 34
         targetSdk = 37
-        versionCode = 64
-        versionName = "0.1.63"
+        versionCode = 65
+        versionName = "0.1.64"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
