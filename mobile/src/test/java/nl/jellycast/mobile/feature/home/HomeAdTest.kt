@@ -4,33 +4,37 @@ import nl.jellycast.core.model.AdPlacements
 import nl.jellycast.core.testing.testCampaign
 import nl.jellycast.core.testing.testSeries
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HomeAdTest {
-    private val tiles = (1..5).map { HomeTile.NotStarted(testSeries("s$it"), 1, 1) }
-
-    private fun placementsAt(position: Int?) =
-        AdPlacements("NL", testCampaign(position = position), null)
+    private val feed =
+        HomeFeed(
+            featured = emptyList(),
+            rows = listOf(
+                HomeRow(
+                    HomeRowKind.NotStartedSeries,
+                    (1..5).map {
+                        HomeTile.NotStartedSeries(testSeries("s$it"))
+                    },
+                ),
+            ),
+        )
 
     @Test
-    fun `the ad goes on its place and pushes the rest one on`() {
-        val withAd = tiles.withAd(placementsAt(3))
+    fun `a campaign becomes the feed's ad with its country`() {
+        val withAd = feed.withAd(AdPlacements("NL", testCampaign(position = 3), null))
 
-        assertEquals(6, withAd.size)
-        assertEquals("ad-1", withAd[3].contentId)
-        assertEquals(tiles.drop(3), withAd.drop(4))
+        assertEquals(HomeAd(testCampaign(position = 3), "NL"), withAd.ad)
+        assertEquals(feed.rows, withAd.rows)
     }
 
     @Test
-    fun `the ad never takes the featured first tile and a short list gets it last`() {
-        assertEquals("ad-1", tiles.withAd(placementsAt(0))[1].contentId)
-        assertEquals("ad-1", tiles.withAd(placementsAt(40)).last().contentId)
-    }
-
-    @Test
-    fun `without a campaign or without tiles nothing changes`() {
-        assertEquals(tiles, tiles.withAd(AdPlacements("NL", null, null)))
-        assertEquals(tiles, tiles.withAd(null))
-        assertEquals(emptyList<HomeTile>(), emptyList<HomeTile>().withAd(placementsAt(3)))
+    fun `without a campaign or without rows there is no ad`() {
+        assertNull(feed.withAd(AdPlacements("NL", null, null)).ad)
+        assertNull(feed.withAd(null).ad)
+        assertNull(
+            HomeFeed(emptyList(), emptyList()).withAd(AdPlacements("NL", testCampaign(), null)).ad,
+        )
     }
 }

@@ -125,6 +125,13 @@ class LibraryIndex(val snapshot: LibrarySnapshot, private val nowMs: Long) {
             .sortedByDescending { it.lastEpisodeAddedAt ?: 0L }
     }
 
+    /** Movies nobody started, most recently added first. */
+    val notStartedMovies: List<Movie> by lazy {
+        snapshot.movies
+            .filter { !it.isPlayed && !it.isInProgress }
+            .sortedByDescending { it.addedAt ?: 0L }
+    }
+
     fun progress(seriesId: String): SeriesProgress? = progressBySeries[seriesId]
 
     /** The episode after [episode] in air order, across season ends, skipping Specials. */

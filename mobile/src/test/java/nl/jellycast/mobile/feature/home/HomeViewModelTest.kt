@@ -49,7 +49,7 @@ class HomeViewModelTest {
     }
 
     private fun HomeViewModel.tiles(): List<HomeTile> =
-        (uiState.value.content as HomeContent.Ready).tiles
+        (uiState.value.content as HomeContent.Ready).feed.tiles
 
     @Test
     fun `without a library Home shows the skeleton while it syncs`() = runTest {
@@ -79,7 +79,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `a library shows its tiles in one list`() = runTest {
+    fun `a library shows its titles in rows`() = runTest {
         val store = FakeLibraryStore(
             movies = listOf(
                 testMovie("watching", resumePositionMs = 60_000, lastPlayedAt = 5),

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,38 +30,53 @@ import androidx.compose.ui.unit.dp
 import nl.jellycast.mobile.R
 import nl.jellycast.mobile.core.designsystem.component.GlassBorder
 import nl.jellycast.mobile.core.designsystem.component.GlassFill
-import nl.jellycast.mobile.core.designsystem.component.LANDSCAPE_RATIO
 import nl.jellycast.mobile.core.designsystem.component.SurfaceBlock
 import nl.jellycast.mobile.core.designsystem.component.pressable
 import nl.jellycast.mobile.core.designsystem.theme.JellyCastColors
 import nl.jellycast.mobile.core.designsystem.theme.JellyCastText
 import nl.jellycast.mobile.core.designsystem.theme.LocalLayout
 
-/** The shape of Home's grid in flat blocks while the first library loads. */
+private const val SKELETON_ROWS = 2
+private const val SKELETON_POSTERS = 8
+
+/** The shape of Home in flat blocks while the first library loads. */
 @Composable
 internal fun HomeSkeleton(modifier: Modifier = Modifier) {
     val isRegular = LocalLayout.current.isRegular
     BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding()) {
-        val spec = homeGridSpec(isRegular, maxWidth, maxHeight)
-        val tileWidth = spec.tileWidth(maxWidth)
+        val metrics = homeMetrics(maxWidth, isRegular)
+        val bannerHeight = minOf(metrics.contentWidth * 9f / 16f, maxHeight / 2)
         Column(
-            Modifier.padding(horizontal = spec.margin).padding(top = spec.topGap),
-            verticalArrangement = Arrangement.spacedBy(spec.rowGap),
+            Modifier.padding(top = if (isRegular) 12.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.rowGap),
         ) {
             SurfaceBlock(
-                if (spec.hasSideStack) {
-                    Modifier.width(tileWidth * 2 + spec.columnGap).aspectRatio(LANDSCAPE_RATIO)
-                } else {
-                    Modifier.fillMaxWidth().aspectRatio(LANDSCAPE_RATIO)
-                },
-                radius = 12.dp,
+                Modifier
+                    .padding(horizontal = metrics.margin)
+                    .fillMaxWidth()
+                    .then(
+                        if (isRegular) {
+                            Modifier.height(bannerHeight)
+                        } else {
+                            Modifier.aspectRatio(0.8f)
+                        },
+                    ),
+                radius = if (isRegular) 16.dp else 12.dp,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(spec.columnGap)) {
-                repeat(spec.columns) {
-                    SurfaceBlock(
-                        Modifier.width(tileWidth).aspectRatio(LANDSCAPE_RATIO),
-                        radius = 10.dp,
-                    )
+            repeat(SKELETON_ROWS) {
+                Column(
+                    Modifier.padding(start = metrics.margin),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SurfaceBlock(Modifier.size(140.dp, 18.dp), radius = 4.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.posterGap)) {
+                        repeat(SKELETON_POSTERS) {
+                            SurfaceBlock(
+                                Modifier.size(metrics.posterWidth, metrics.posterHeight),
+                                radius = 8.dp,
+                            )
+                        }
+                    }
                 }
             }
         }

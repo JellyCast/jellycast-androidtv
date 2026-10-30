@@ -34,9 +34,9 @@ class HomeViewModel(
 ) : ViewModel() {
     private val refreshing = MutableStateFlow(false)
 
-    private val library: Flow<Pair<LibrarySnapshot, List<HomeTile>>?> =
+    private val library: Flow<Pair<LibrarySnapshot, HomeFeed>?> =
         combine(store.snapshot, ads.placements) { snapshot, placements ->
-            snapshot?.let { it to homeTiles(LibraryIndex(it, nowMs())).withAd(placements) }
+            snapshot?.let { it to homeFeed(LibraryIndex(it, nowMs())).withAd(placements) }
         }
 
     /** The last failure stays while a retry runs, so the banner can show its spinner. */
@@ -86,8 +86,8 @@ class HomeViewModel(
                 isRefreshing = isRefreshing,
                 unavailableIds =
                     if (isOffline && library != null) {
-                        library.second
-                            .filterNot { it is HomeTile.Ad }
+                        val feed = library.second
+                        (feed.featured.map { it.tile } + feed.tiles)
                             .map { it.itemId }
                             .filterNot(offlineAvailability::isAvailableOffline)
                             .toSet()

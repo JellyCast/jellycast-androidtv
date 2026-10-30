@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nl.jellycast.core.model.PlayableItem
 import nl.jellycast.mobile.R
 import nl.jellycast.mobile.core.designsystem.component.ContentErrorView
 import nl.jellycast.mobile.core.designsystem.theme.JellyCastColors
@@ -47,14 +48,14 @@ import org.koin.androidx.compose.koinViewModel
 
 private val FeaturedButtonInset = 6.dp
 
-/** Home: what to watch now. Built from the cached library, so it shows without the server. */
+/** Home: something to start at the top, then rows of posters. Built from the cached library, so it shows without the server. */
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
     val viewModel: HomeViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigation = LocalAppNavigation.current
     var actionTarget by remember { mutableStateOf<ActionTarget?>(null) }
-    var shownAd by remember { mutableStateOf<HomeTile.Ad?>(null) }
+    var shownAd by remember { mutableStateOf<HomeAd?>(null) }
     HomeContent(
         uiState = uiState,
         onOpen = navigation::open,
@@ -63,6 +64,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         onRefresh = viewModel::onRefresh,
         onRetry = viewModel::onRetry,
         modifier = modifier,
+        onPlay = { navigation.play(it) },
         onShowAd = { shownAd = it },
     )
     MediaActionDrawer(actionTarget, onDismiss = { actionTarget = null })
@@ -78,7 +80,8 @@ internal fun HomeContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onShowAd: (HomeTile.Ad) -> Unit = {},
+    onPlay: (PlayableItem) -> Unit = {},
+    onShowAd: (HomeAd) -> Unit = {},
 ) {
     val isRegular = LocalLayout.current.isRegular
     Box(modifier.fillMaxSize().background(JellyCastColors.Background)) {
@@ -95,14 +98,14 @@ internal fun HomeContent(
 
             is HomeContent.Ready ->
                 RefreshableGrid(uiState.isRefreshing, onRefresh) {
-                    HomeGrid(
-                        tiles = content.tiles,
+                    HomeFeedList(
+                        feed = content.feed,
                         unavailableIds = uiState.unavailableIds,
-                        onTileClick = { tile ->
-                            if (tile is HomeTile.Ad) onShowAd(tile) else tile.route?.let(onOpen)
-                        },
-                        onTileLongPress = { tile -> tile.actionTarget?.let(onShowActions) },
-                        featuredOverlay = {
+                        onOpen = onOpen,
+                        onPlay = onPlay,
+                        onShowActions = onShowActions,
+                        onShowAd = onShowAd,
+                        settingsButton = {
                             SettingsButton(onOpenSettings, Modifier.padding(FeaturedButtonInset))
                         },
                     )

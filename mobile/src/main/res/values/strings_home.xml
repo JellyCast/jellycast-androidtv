@@ -2,10 +2,6 @@
 <!-- Owner: the home worker. Every key in all four languages. -->
 <resources>
     <string name="home_settings">Settings</string>
-    <plurals name="home_seasons">
-        <item quantity="one">%1$d season</item>
-        <item quantity="other">%1$d seasons</item>
-    </plurals>
     <string name="home_movie">Movie</string>
     <string name="home_season_code">S%1$d</string>
     <string name="home_special">Special</string>
@@ -14,16 +10,18 @@
     <string name="home_server_unreachable">The server can\'t be reached right now.</string>
     <string name="home_not_downloaded">Not downloaded</string>
     <string name="home_refresh">Refresh library</string>
-    <string name="home_badge_new">NEW</string>
-    <string name="home_badge_not_started">NOT WATCHED YET</string>
     <string name="home_series">Series</string>
     <string name="home_new_episode">new episode</string>
     <plurals name="home_new_episodes">
         <item quantity="one">%1$d new episodes</item>
         <item quantity="other">%1$d new episodes</item>
     </plurals>
-    <plurals name="home_episode_count">
-        <item quantity="one">%1$d episode</item>
-        <item quantity="other">%1$d episodes</item>
-    </plurals>
+    <string name="home_row_continue">Continue watching</string>
+    <string name="home_row_new">New</string>
+    <string name="home_row_series">Series to start</string>
+    <string name="home_row_movies">Movies to start</string>
+    <string name="home_new_season">new season</string>
+    <string name="home_play">Play</string>
+    <string name="home_continue">Continue</string>
+    <string name="home_info">Info</string>
 </resources>

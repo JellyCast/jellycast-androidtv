@@ -31,7 +31,7 @@ import nl.jellycast.mobile.core.designsystem.theme.JellyCastText
 /** What the ad is, its link, and why this device sees it: its country, nothing else. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HomeAdSheet(ad: HomeTile.Ad, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeAdSheet(ad: HomeAd, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val campaign = ad.campaign
     val uriHandler = LocalUriHandler.current
     ModalBottomSheet(

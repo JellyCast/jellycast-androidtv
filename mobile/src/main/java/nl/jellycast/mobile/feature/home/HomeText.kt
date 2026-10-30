@@ -7,6 +7,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import nl.jellycast.core.model.Artwork
 import nl.jellycast.core.model.Episode
 import nl.jellycast.core.model.Movie
 import nl.jellycast.core.model.PlayableItem
@@ -50,84 +51,72 @@ internal val HomeTile.title: String
             is NewItem.NewSeries -> item.series.title
         }
 
-        is HomeTile.NotStarted -> series.title
+        is HomeTile.NotStartedSeries -> series.title
 
-        is HomeTile.Ad -> campaign.title ?: campaign.advertiser
+        is HomeTile.NotStartedMovie -> movie.title
     }
 
-/** "S2 · E7 · Episode name", "S4 · E1 · new episode", "Movie · 2001", "Series · 2 seasons". */
+/** One short line under the poster: the row's heading already says why it is there. */
 @Composable
-internal fun HomeTile.meta(): String = when (this) {
+internal fun HomeTile.meta(): String? = when (this) {
     is HomeTile.Continue -> when (item) {
-        is PlayableItem.MovieItem -> movieMeta(item.movie)
-        is PlayableItem.EpisodeItem -> joined(seasonEpisodeText(item.episode), item.episode.title)
+        is PlayableItem.MovieItem -> timeLeft(item.movie)
+        is PlayableItem.EpisodeItem -> seasonEpisodeText(item.episode)
     }
 
     is HomeTile.New -> when (item) {
-        is NewItem.NewMovie -> movieMeta(item.movie)
-
-        is NewItem.NewSeries ->
-            joined(
-                seasonEpisodeText(item.firstAdded),
-                if (item.count == 1) {
-                    stringResource(R.string.home_new_episode)
-                } else {
-                    pluralStringResource(R.plurals.home_new_episodes, item.count, item.count)
-                },
-            )
+        is NewItem.NewMovie -> item.movie.year?.toString()
+        is NewItem.NewSeries -> newEpisodesText(item)
     }
 
-    is HomeTile.NotStarted ->
-        joined(
-            stringResource(R.string.home_series),
-            pluralStringResource(R.plurals.home_seasons, seasonCount, seasonCount),
-        )
+    is HomeTile.NotStartedSeries -> series.year?.toString()
 
-    is HomeTile.Ad -> stringResource(R.string.ad_meta, campaign.advertiser)
+    is HomeTile.NotStartedMovie -> movie.year?.toString()
 }
 
+/** "Movie · 2026 · 1 h 52 min" or "Series · new season" over the top image. */
 @Composable
-private fun movieMeta(movie: Movie): String =
-    joined(stringResource(R.string.home_movie), movie.year?.toString())
-
-/**
- * Time left while in progress, otherwise the runtime; a series nobody started: its episodes.
- * Phones show it only on Continue tiles.
- */
-@Composable
-internal fun HomeTile.timeBadge(isRegular: Boolean): String? = when {
-    this is HomeTile.Continue -> timeLabel(item)
-
-    !isRegular -> null
-
-    this is HomeTile.New -> when (item) {
-        is NewItem.NewMovie -> item.movie.runtimeMs?.let { durationText(it) }
-        is NewItem.NewSeries -> item.firstAdded.runtimeMs?.let { durationText(it) }
-    }
-
-    this is HomeTile.NotStarted ->
-        pluralStringResource(R.plurals.home_episode_count, episodeCount, episodeCount)
-
-    else -> null
-}
-
-@Composable
-private fun timeLabel(item: PlayableItem): String? {
-    val (position, runtime) =
-        when (item) {
-            is PlayableItem.MovieItem -> item.movie.resumePositionMs to item.movie.runtimeMs
-            is PlayableItem.EpisodeItem -> item.episode.resumePositionMs to item.episode.runtimeMs
+internal fun HomeTile.heroMeta(): String {
+    val movie =
+        when (this) {
+            is HomeTile.Continue -> (item as? PlayableItem.MovieItem)?.movie
+            is HomeTile.New -> (item as? NewItem.NewMovie)?.movie
+            is HomeTile.NotStartedMovie -> movie
+            is HomeTile.NotStartedSeries -> null
         }
-    runtime ?: return null
-    val remaining = remainingMs(position, runtime)
-    return if (item.isInProgress && remaining != null) {
-        remainingText(remaining)
-    } else {
-        durationText(runtime)
+    if (movie != null) {
+        return joined(
+            stringResource(R.string.home_movie),
+            movie.year?.toString(),
+            movie.runtimeMs?.let { durationText(it) },
+        )
     }
+    val detail =
+        when (this) {
+            is HomeTile.Continue -> (item as? PlayableItem.EpisodeItem)?.let {
+                seasonEpisodeText(it.episode)
+            }
+
+            else -> meta()
+        }
+    return joined(stringResource(R.string.home_series), detail)
 }
 
-/** How far a tile in progress is; `null` draws no line. */
+@Composable
+private fun newEpisodesText(item: NewItem.NewSeries): String = when {
+    item.isNewSeason -> stringResource(R.string.home_new_season)
+    item.count == 1 -> stringResource(R.string.home_new_episode)
+    else -> pluralStringResource(R.plurals.home_new_episodes, item.count, item.count)
+}
+
+@Composable
+private fun timeLeft(movie: Movie): String? {
+    val runtime = movie.runtimeMs ?: return null
+    return remainingMs(movie.resumePositionMs, runtime)?.let { remainingText(it) }
+        ?: durationText(runtime)
+}
+
+/** How far a poster in progress is; `null` draws no line. */
 internal val HomeTile.progress: Float?
     get() {
         val item = (this as? HomeTile.Continue)?.item ?: return null
@@ -138,32 +127,31 @@ internal val HomeTile.progress: Float?
         }
     }
 
-/** The 16:9 art: a movie's backdrop, else the season's thumb or the series' backdrop; never a still. */
-internal val HomeTile.imageUrl: String?
+private val HomeTile.artwork: Artwork
     get() = when (this) {
         is HomeTile.Continue -> when (item) {
-            is PlayableItem.MovieItem ->
-                item.movie.artwork.backdrop ?: item.movie.artwork.poster
-
-            is PlayableItem.EpisodeItem ->
-                item.episode.seasonThumbUrl ?: item.episode.artwork.run { backdrop ?: poster }
+            is PlayableItem.MovieItem -> item.movie.artwork
+            is PlayableItem.EpisodeItem -> item.episode.artwork
         }
 
         is HomeTile.New -> when (item) {
-            is NewItem.NewMovie -> item.movie.artwork.run { backdrop ?: landscape ?: poster }
-
-            is NewItem.NewSeries ->
-                item.firstAdded.seasonThumbUrl
-                    ?: item.series.artwork.run { backdrop ?: landscape ?: poster }
+            is NewItem.NewMovie -> item.movie.artwork
+            is NewItem.NewSeries -> item.series.artwork
         }
 
-        is HomeTile.NotStarted -> series.artwork.run { backdrop ?: landscape ?: poster }
+        is HomeTile.NotStartedSeries -> series.artwork
 
-        is HomeTile.Ad -> campaign.imageUrl
+        is HomeTile.NotStartedMovie -> movie.artwork
     }
 
-/** Where a tap on a tile goes: the movie, or the series page at its next episode. */
-internal val HomeTile.route: Route?
+internal val HomeTile.posterUrl: String? get() = artwork.run { poster ?: landscape }
+
+internal val HomeTile.backdropUrl: String? get() = artwork.run { backdrop ?: landscape ?: poster }
+
+internal val HomeTile.logoUrl: String? get() = artwork.logo
+
+/** Where a tap goes: the movie, or the series page at its next episode. */
+internal val HomeTile.route: Route
     get() = when (this) {
         is HomeTile.Continue -> when (item) {
             is PlayableItem.MovieItem -> MovieRoute(item.movie.id)
@@ -175,12 +163,12 @@ internal val HomeTile.route: Route?
             is NewItem.NewSeries -> SeriesRoute(item.series.id)
         }
 
-        is HomeTile.NotStarted -> SeriesRoute(series.id)
+        is HomeTile.NotStartedSeries -> SeriesRoute(series.id)
 
-        is HomeTile.Ad -> null
+        is HomeTile.NotStartedMovie -> MovieRoute(movie.id)
     }
 
-internal val HomeTile.actionTarget: ActionTarget?
+internal val HomeTile.actionTarget: ActionTarget
     get() = when (this) {
         is HomeTile.Continue -> when (item) {
             is PlayableItem.MovieItem -> ActionTarget.MovieTarget(item.movie)
@@ -192,9 +180,17 @@ internal val HomeTile.actionTarget: ActionTarget?
             is NewItem.NewSeries -> ActionTarget.SeriesTarget(item.series)
         }
 
-        is HomeTile.NotStarted -> ActionTarget.SeriesTarget(series)
+        is HomeTile.NotStartedSeries -> ActionTarget.SeriesTarget(series)
 
-        is HomeTile.Ad -> null
+        is HomeTile.NotStartedMovie -> ActionTarget.MovieTarget(movie)
+    }
+
+internal val HomeRowKind.title: Int
+    get() = when (this) {
+        HomeRowKind.ContinueWatching -> R.string.home_row_continue
+        HomeRowKind.New -> R.string.home_row_new
+        HomeRowKind.NotStartedSeries -> R.string.home_row_series
+        HomeRowKind.NotStartedMovies -> R.string.home_row_movies
     }
 
 /** Offline and not downloaded: dimmed, and the caller disables its taps. */
