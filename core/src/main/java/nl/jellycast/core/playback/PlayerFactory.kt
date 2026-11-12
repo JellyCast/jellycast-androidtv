@@ -1,6 +1,7 @@
 package nl.jellycast.core.playback
 
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -19,6 +20,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
 import nl.jellycast.core.model.PlayMethod
 import nl.jellycast.core.model.PlaybackPlan
+import nl.jellycast.core.model.SubtitleTrack
 import nl.jellycast.core.playback.mkv.JellyCastExtractorsFactory
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
@@ -114,24 +116,51 @@ class PlayerFactory(
             .build()
     }
 
-    private fun authorizationHeader(): String = AuthorizationHeaderBuilder.buildHeader(
-        clientName = api.clientInfo.name,
-        clientVersion = api.clientInfo.version,
-        deviceId = api.deviceInfo.id,
-        deviceName = api.deviceInfo.name,
-        accessToken = api.accessToken,
-    )
+    private fun authorizationHeader(): String = api.authorizationHeader()
 }
+
+internal fun ApiClient.authorizationHeader(): String = AuthorizationHeaderBuilder.buildHeader(
+    clientName = clientInfo.name,
+    clientVersion = clientInfo.version,
+    deviceId = deviceInfo.id,
+    deviceName = deviceInfo.name,
+    accessToken = accessToken,
+)
 
 fun shouldTunnel(plan: PlaybackPlan, mode: FormatSupport): Boolean =
     plan.allowTunneling && usesTunneling(mode, plan, Build.SOC_MANUFACTURER)
 
+/**
+ * With direct play the subtitle files next to the video come along as sidecars; Media3 loads one
+ * only once it is selected, and a failed load just leaves it empty. A transcode carries the
+ * server's choice in the HLS stream instead.
+ */
 fun PlaybackPlan.toMediaItem(): MediaItem = MediaItem
     .Builder()
     .setMediaId(itemId)
     .setUri(streamUrl)
-    .apply { if (playMethod != PlayMethod.DirectPlay) setMimeType(MimeTypes.APPLICATION_M3U8) }
-    .build()
+    .apply {
+        if (playMethod != PlayMethod.DirectPlay) {
+            setMimeType(MimeTypes.APPLICATION_M3U8)
+        } else {
+            setSubtitleConfigurations(
+                subtitleTracks.mapNotNull { track -> track.toSidecar() },
+            )
+        }
+    }.build()
+
+private fun SubtitleTrack.toSidecar(): MediaItem.SubtitleConfiguration? {
+    val url = deliveryUrl?.takeIf { isExternal } ?: return null
+    return MediaItem.SubtitleConfiguration
+        .Builder(Uri.parse(url))
+        .setId(externalSubtitleId(index))
+        .setMimeType(MimeTypes.TEXT_VTT)
+        .setLanguage(language)
+        .setLabel(title)
+        .setSelectionFlags(if (isForced) C.SELECTION_FLAG_FORCED else 0)
+        .setRoleFlags(if (isHearingImpaired) C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND else 0)
+        .build()
+}
 
 /**
  * The buffer lives on the Java heap, so it has to fit next to the UI, Coil and FFmpeg: half the

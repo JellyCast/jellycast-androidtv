@@ -134,6 +134,10 @@
     <string name="player_style">Stijl</string>
     <string name="player_size">Grootte</string>
     <string name="player_background">Achtergrond</string>
+    <string name="player_subtitle_delay">Vertraging</string>
+    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_hint">← → per 0,1 s · OK zet terug</string>
+    <string name="player_subtitle_delay_reset">Terugzetten</string>
     <string name="player_size_small">Klein</string>
     <string name="player_size_normal">Normaal</string>
     <string name="player_size_large">Groot</string>

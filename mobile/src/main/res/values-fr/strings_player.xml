@@ -49,4 +49,10 @@
     <string name="player_sound_delay_hint">Le son est en retard sur l\u2019image ? Ajustez jusqu\u2019à ce que les lèvres correspondent.</string>
     <string name="player_sound_delay_less">Moins de décalage</string>
     <string name="player_sound_delay_more">Plus de décalage</string>
+    <string name="player_subtitle_delay">Décalage</string>
+    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_reset">Réinitialiser</string>
+    <string name="player_subtitle_delay_hint">Sous-titres en avance ou en retard sur la voix ? Décalez-les jusqu’à ce qu’ils correspondent.</string>
+    <string name="player_subtitle_delay_earlier">Plus tôt</string>
+    <string name="player_subtitle_delay_later">Plus tard</string>
 </resources>

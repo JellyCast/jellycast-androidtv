@@ -49,4 +49,10 @@
     <string name="player_sound_delay_hint">Loopt het geluid achter op het beeld? Schuif tot de lippen gelijk lopen.</string>
     <string name="player_sound_delay_less">Minder vertraging</string>
     <string name="player_sound_delay_more">Meer vertraging</string>
+    <string name="player_subtitle_delay">Vertraging</string>
+    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_reset">Terugzetten</string>
+    <string name="player_subtitle_delay_hint">Lopen de ondertitels voor of achter op de spraak? Schuif tot ze gelijk lopen.</string>
+    <string name="player_subtitle_delay_earlier">Eerder</string>
+    <string name="player_subtitle_delay_later">Later</string>
 </resources>

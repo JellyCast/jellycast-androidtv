@@ -49,4 +49,10 @@
     <string name="player_sound_delay_hint">Sound behind the picture? Move it until the lips match.</string>
     <string name="player_sound_delay_less">Less delay</string>
     <string name="player_sound_delay_more">More delay</string>
+    <string name="player_subtitle_delay">Delay</string>
+    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_reset">Reset</string>
+    <string name="player_subtitle_delay_hint">Subtitles behind or ahead of the speech? Move them until they match.</string>
+    <string name="player_subtitle_delay_earlier">Earlier</string>
+    <string name="player_subtitle_delay_later">Later</string>
 </resources>

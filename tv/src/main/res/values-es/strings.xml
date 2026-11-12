@@ -138,6 +138,10 @@
     <string name="player_style">Estilo</string>
     <string name="player_size">Tamaño</string>
     <string name="player_background">Fondo</string>
+    <string name="player_subtitle_delay">Retraso</string>
+    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_hint">← → de 0,1 s en 0,1 s · OK restablece</string>
+    <string name="player_subtitle_delay_reset">Restablecer</string>
     <string name="player_size_small">Pequeño</string>
     <string name="player_size_normal">Normal</string>
     <string name="player_size_large">Grande</string>

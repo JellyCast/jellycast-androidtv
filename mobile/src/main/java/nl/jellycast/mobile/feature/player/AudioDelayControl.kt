@@ -39,7 +39,7 @@ import nl.jellycast.mobile.core.settings.AudioDevice
 import nl.jellycast.mobile.core.settings.AudioOutputDelay
 import org.koin.compose.koinInject
 
-private val ControlShape = RoundedCornerShape(18.dp)
+internal val ControlShape = RoundedCornerShape(18.dp)
 
 /** The lip-sync nudge, shown only while a Bluetooth device plays the sound. */
 @Composable
@@ -133,7 +133,7 @@ private fun AudioDelayControl(
 }
 
 @Composable
-private fun StepButton(symbol: String, label: String, onClick: () -> Unit) {
+internal fun StepButton(symbol: String, label: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(36.dp)

@@ -27,6 +27,8 @@ import nl.jellycast.core.playback.PlaybackReporter
 import nl.jellycast.core.playback.PlaybackSettingsStore
 import nl.jellycast.core.playback.PlaybackStartLog
 import nl.jellycast.core.playback.PlayerFactory
+import nl.jellycast.core.playback.subtitleDelayState
+import nl.jellycast.core.playback.subtitleSelection
 import nl.jellycast.tv.BuildConfig
 import nl.jellycast.tv.R
 import nl.jellycast.tv.core.designsystem.component.TvScreen
@@ -139,6 +141,12 @@ private fun PlayerContent(
     OverlayEffects(overlay, session.isPlaying, jumpVisible)
     PlayerBackHandler(overlay, jump, showNextPill, skip, onExit = currentOnExit)
 
+    val subtitleDelay =
+        remember(session.tracks, plan, settings.subtitleDelays) {
+            subtitleDelayState(session.tracks.subtitleSelection(plan), plan, settings)
+        }
+    val subtitleDelayMs = subtitleDelay?.ms ?: 0
+
     Box(
         modifier =
             modifier
@@ -148,6 +156,8 @@ private fun PlayerContent(
     ) {
         PlayerSurface(
             player = player,
+            plan = plan,
+            subtitleDelayMs = subtitleDelayMs,
             subtitleSize = settings.subtitleSize,
             subtitleBackground = settings.subtitleBackground,
             idleRequester = overlay.idleRequester,
@@ -183,6 +193,7 @@ private fun PlayerContent(
                 settings = settings,
                 settingsStore = settingsStore,
                 preferredLanguages = plan.preferredLanguages,
+                subtitleDelay = subtitleDelay,
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }

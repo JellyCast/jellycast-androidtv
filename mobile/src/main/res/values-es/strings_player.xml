@@ -49,4 +49,10 @@
     <string name="player_sound_delay_hint">¿El sonido va por detrás de la imagen? Ajústalo hasta que los labios coincidan.</string>
     <string name="player_sound_delay_less">Menos retraso</string>
     <string name="player_sound_delay_more">Más retraso</string>
+    <string name="player_subtitle_delay">Retraso</string>
+    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_reset">Restablecer</string>
+    <string name="player_subtitle_delay_hint">¿Los subtítulos van adelantados o atrasados respecto a la voz? Muévelos hasta que coincidan.</string>
+    <string name="player_subtitle_delay_earlier">Antes</string>
+    <string name="player_subtitle_delay_later">Después</string>
 </resources>

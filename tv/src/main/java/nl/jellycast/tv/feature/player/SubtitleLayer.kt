@@ -4,16 +4,21 @@ import android.graphics.Color
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
-import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import nl.jellycast.core.model.PlaybackPlan
+import nl.jellycast.core.playback.SubtitleFileLoader
+import nl.jellycast.core.playback.SubtitleOutput
 import nl.jellycast.core.playback.SubtitleSize
+import org.koin.compose.koinInject
 
 private const val SUBTITLE_BACKGROUND = 0x99000000.toInt()
 
@@ -22,25 +27,25 @@ private const val SUBTITLE_BACKGROUND = 0x99000000.toInt()
 @Composable
 fun SubtitleLayer(
     player: Player?,
+    plan: PlaybackPlan,
+    delayMs: Int,
     size: SubtitleSize,
     background: Boolean,
     modifier: Modifier = Modifier,
+    loader: SubtitleFileLoader = koinInject(),
 ) {
     val context = LocalContext.current
     val view = remember { SubtitleView(context) }
-    DisposableEffect(player) {
-        val listener =
-            object : Player.Listener {
-                override fun onCues(cueGroup: CueGroup) {
-                    view.setCues(cueGroup.cues)
-                }
-            }
-        player?.addListener(listener)
-        onDispose {
-            player?.removeListener(listener)
-            view.setCues(emptyList())
+    val scope = rememberCoroutineScope()
+    val output =
+        remember(player, plan) {
+            player?.let { SubtitleOutput(it, plan, loader, scope, view::setCues) }
         }
+    DisposableEffect(output) {
+        output?.start()
+        onDispose { output?.stop() }
     }
+    SideEffect { output?.delayMs = delayMs }
     AndroidView(
         factory = { view },
         update = {

@@ -7,18 +7,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
-import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.compose.ContentFrame
+import nl.jellycast.core.model.PlaybackPlan
+import nl.jellycast.core.playback.SubtitleFileLoader
+import nl.jellycast.core.playback.SubtitleOutput
+import org.koin.compose.koinInject
 
 private const val SUBTITLE_TEXT_FRACTION = 0.05f
 private const val SUBTITLE_BOTTOM_FRACTION = 0.07f
@@ -30,16 +35,30 @@ private const val SUBTITLE_BOTTOM_FRACTION = 0.07f
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoSurface(player: Player?, showsSubtitles: Boolean, modifier: Modifier = Modifier) {
+fun VideoSurface(
+    player: Player?,
+    plan: PlaybackPlan?,
+    subtitleDelayMs: Int,
+    showsSubtitles: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier.background(ComposeColor.Black), contentAlignment = Alignment.Center) {
         ContentFrame(player = player)
-        if (showsSubtitles) SubtitleLayer(player, Modifier.fillMaxSize())
+        if (showsSubtitles && player != null && plan != null) {
+            SubtitleLayer(player, plan, subtitleDelayMs, Modifier.fillMaxSize())
+        }
     }
 }
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun SubtitleLayer(player: Player?, modifier: Modifier = Modifier) {
+private fun SubtitleLayer(
+    player: Player,
+    plan: PlaybackPlan,
+    delayMs: Int,
+    modifier: Modifier = Modifier,
+    loader: SubtitleFileLoader = koinInject(),
+) {
     val context = LocalContext.current
     val view =
         remember {
@@ -59,18 +78,13 @@ private fun SubtitleLayer(player: Player?, modifier: Modifier = Modifier) {
                 )
             }
         }
-    DisposableEffect(player) {
-        val listener =
-            object : Player.Listener {
-                override fun onCues(cueGroup: CueGroup) {
-                    view.setCues(cueGroup.cues)
-                }
-            }
-        player?.addListener(listener)
-        onDispose {
-            player?.removeListener(listener)
-            view.setCues(emptyList())
-        }
+    val scope = rememberCoroutineScope()
+    val output =
+        remember(player, plan) { SubtitleOutput(player, plan, loader, scope, view::setCues) }
+    DisposableEffect(output) {
+        output.start()
+        onDispose { output.stop() }
     }
+    SideEffect { output.delayMs = delayMs }
     AndroidView(factory = { view }, modifier = modifier)
 }

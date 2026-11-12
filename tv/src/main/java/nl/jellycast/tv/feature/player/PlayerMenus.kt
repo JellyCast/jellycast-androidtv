@@ -31,6 +31,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,10 +51,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import nl.jellycast.core.playback.PlaybackSettings
 import nl.jellycast.core.playback.PlaybackSettingsStore
+import nl.jellycast.core.playback.SubtitleDelayState
 import nl.jellycast.core.playback.SubtitleEntry
 import nl.jellycast.core.playback.SubtitleSize
 import nl.jellycast.core.playback.TrackOption
 import nl.jellycast.core.playback.disableSubtitles
+import nl.jellycast.core.playback.formatSubtitleDelay
 import nl.jellycast.core.playback.languageName
 import nl.jellycast.core.playback.options
 import nl.jellycast.core.playback.selectTrack
@@ -64,6 +71,8 @@ private data class MenuOption(
     val detail: String? = null,
     val value: String? = null,
     val isSelected: Boolean = false,
+    /** ←/→ on the option, e.g. to step a value; `null` leaves the keys to the panel. */
+    val onStep: ((steps: Int) -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -76,6 +85,7 @@ internal fun PlayerPanelMenu(
     settings: PlaybackSettings,
     settingsStore: PlaybackSettingsStore,
     preferredLanguages: List<String>,
+    subtitleDelay: SubtitleDelayState?,
     modifier: Modifier = Modifier,
 ) {
     when (panel) {
@@ -96,6 +106,10 @@ internal fun PlayerPanelMenu(
                 onDisable = { player.disableSubtitles() },
                 onSizeChange = settingsStore::setSubtitleSize,
                 onBackgroundChange = settingsStore::setSubtitleBackground,
+                delay = subtitleDelay,
+                onDelayChange = { delay, ms ->
+                    settingsStore.setSubtitleDelay(delay.itemId, delay.streamIndex, ms)
+                },
                 modifier = modifier,
             )
 
@@ -140,6 +154,8 @@ fun SubtitleMenu(
     onDisable: () -> Unit,
     onSizeChange: (SubtitleSize) -> Unit,
     onBackgroundChange: (Boolean) -> Unit,
+    delay: SubtitleDelayState?,
+    onDelayChange: (SubtitleDelayState, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val off =
@@ -186,7 +202,7 @@ fun SubtitleMenu(
                 value = stringResource(if (background) R.string.player_on else R.string.player_off),
                 onClick = { onBackgroundChange(!background) },
             ),
-        )
+        ) + listOfNotNull(delay?.let { delayOption(it, onDelayChange) })
     MenuPanel(modifier) {
         MenuHeader(stringResource(R.string.player_subtitles))
         MenuOptions(listOf(off) + trackOptions)
@@ -200,6 +216,23 @@ fun SubtitleMenu(
         MenuHeader(stringResource(R.string.player_style))
         MenuOptions(styleOptions, takeFocus = false)
     }
+}
+
+/** ←/→ steps 0.1 s, OK resets; positive shows the subtitles later. */
+@Composable
+private fun delayOption(
+    delay: SubtitleDelayState,
+    onDelayChange: (SubtitleDelayState, Int) -> Unit,
+): MenuOption {
+    val seconds = formatSubtitleDelay(delay.ms, LocalConfiguration.current.locales[0])
+    return MenuOption(
+        key = "delay",
+        label = stringResource(R.string.player_subtitle_delay),
+        detail = stringResource(R.string.player_subtitle_delay_hint),
+        value = "‹ " + stringResource(R.string.player_subtitle_delay_value, seconds) + " ›",
+        onStep = { steps -> onDelayChange(delay, delay.stepped(steps)) },
+        onClick = { onDelayChange(delay, 0) },
+    )
 }
 
 @Composable
@@ -255,6 +288,7 @@ private fun MenuRow(option: MenuOption, modifier: Modifier = Modifier) {
                 Modifier
                     .fillMaxWidth()
                     .height(44.dp)
+                    .stepKeys(option.onStep)
                     .neonFocus(RoundedCornerShape(8.dp))
                     .clickable(
                         interactionSource = null,
@@ -330,6 +364,21 @@ private fun subtitleDetail(entry: SubtitleEntry): String = listOfNotNull(
     stringResource(R.string.player_forced).takeIf { entry.isForced },
     stringResource(R.string.player_subtitle_image).takeIf { entry.isImage },
 ).joinToString(" · ")
+
+private fun Modifier.stepKeys(onStep: ((Int) -> Unit)?): Modifier = if (onStep == null) {
+    this
+} else {
+    onPreviewKeyEvent { event ->
+        val steps =
+            when (event.key) {
+                Key.DirectionLeft -> -1
+                Key.DirectionRight -> 1
+                else -> return@onPreviewKeyEvent false
+            }
+        if (event.type == KeyEventType.KeyDown) onStep(steps)
+        true
+    }
+}
 
 private fun SubtitleSize.next(): SubtitleSize =
     SubtitleSize.entries[(ordinal + 1) % SubtitleSize.entries.size]

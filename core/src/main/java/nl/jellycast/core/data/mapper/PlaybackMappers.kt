@@ -67,10 +67,35 @@ fun MediaSourceInfo.videoInfo(): VideoInfo? {
 fun MediaSourceInfo.audioTracks(): List<AudioTrack> =
     mediaStreams.orEmpty().filter { it.type == MediaStreamType.AUDIO }.map { it.toAudioTrack() }
 
-/** Only the tracks in the file: the player never loads the server's external subtitle files. */
-fun MediaSourceInfo.subtitleTracks(): List<SubtitleTrack> = mediaStreams.orEmpty().filter {
-    it.type == MediaStreamType.SUBTITLE && !it.isExternal
-}.map { it.toSubtitleTrack() }
+/**
+ * The file's tracks, then the text files next to it (downloaded subtitles). The server converts
+ * those to WebVTT at [baseUrl]; reading such a file is cheap, unlike extracting one from the movie.
+ */
+fun MediaSourceInfo.subtitleTracks(baseUrl: String, itemId: String): List<SubtitleTrack> =
+    mediaStreams.orEmpty().mapNotNull { stream ->
+        when {
+            stream.type != MediaStreamType.SUBTITLE -> null
+
+            !stream.isExternal -> stream.toSubtitleTrack()
+
+            stream.codec?.lowercase() in ExternalTextCodecs ->
+                stream.toSubtitleTrack().copy(
+                    isExternal = true,
+                    deliveryUrl = externalSubtitleUrl(baseUrl, itemId, id ?: itemId, stream.index),
+                )
+
+            else -> null
+        }
+    }
+
+internal fun externalSubtitleUrl(
+    baseUrl: String,
+    itemId: String,
+    mediaSourceId: String,
+    index: Int,
+): String = "${baseUrl.trimEnd('/')}/Videos/$itemId/$mediaSourceId/Subtitles/$index/0/Stream.vtt"
+
+private val ExternalTextCodecs = setOf("srt", "subrip", "vtt", "webvtt", "ass", "ssa")
 
 private fun MediaStream.toAudioTrack() = AudioTrack(
     index = index,

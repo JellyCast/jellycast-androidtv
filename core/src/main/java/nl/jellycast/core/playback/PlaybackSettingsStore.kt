@@ -39,6 +39,9 @@ interface PlaybackSettingsStore {
 
     fun setSubtitleBackground(enabled: Boolean)
 
+    /** Remembered on this device for [itemId] and its server stream index. */
+    fun setSubtitleDelay(itemId: String, streamIndex: Int, ms: Int)
+
     fun setTunneling(mode: FormatSupport)
 
     fun setIgnoreVideoLevel(enabled: Boolean)
@@ -87,6 +90,7 @@ class DefaultPlaybackSettingsStore(
                 SubtitleSize.entries.firstOrNull { it.name == prefs[SUBTITLE_SIZE] }
                     ?: defaults.subtitleSize,
             subtitleBackground = prefs[SUBTITLE_BACKGROUND] ?: defaults.subtitleBackground,
+            subtitleDelays = SubtitleDelays.decode(prefs[SUBTITLE_DELAYS]),
             tunneling =
                 FormatSupport.entries.firstOrNull { it.name == prefs[TUNNELING] }
                     ?: defaults.tunneling,
@@ -121,6 +125,11 @@ class DefaultPlaybackSettingsStore(
         it[SUBTITLE_BACKGROUND] = enabled
     }
 
+    override fun setSubtitleDelay(itemId: String, streamIndex: Int, ms: Int) = save {
+        it[SUBTITLE_DELAYS] =
+            SubtitleDelays.decode(it[SUBTITLE_DELAYS]).with(itemId, streamIndex, ms).encode()
+    }
+
     override fun setTunneling(mode: FormatSupport) = save { it[TUNNELING] = mode.name }
 
     override fun setIgnoreVideoLevel(enabled: Boolean) = save { it[IGNORE_VIDEO_LEVEL] = enabled }
@@ -141,6 +150,7 @@ class DefaultPlaybackSettingsStore(
         val MAX_BITRATE = intPreferencesKey("max_streaming_bitrate")
         val SUBTITLE_SIZE = stringPreferencesKey("subtitle_size")
         val SUBTITLE_BACKGROUND = booleanPreferencesKey("subtitle_background")
+        val SUBTITLE_DELAYS = stringPreferencesKey("subtitle_delays")
         val TUNNELING = stringPreferencesKey("tunneling_mode")
         val IGNORE_VIDEO_LEVEL = booleanPreferencesKey("ignore_video_level")
     }

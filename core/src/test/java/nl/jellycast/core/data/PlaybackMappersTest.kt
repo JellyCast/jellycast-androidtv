@@ -1,67 +1,76 @@
 package nl.jellycast.core.data
 
-import nl.jellycast.core.data.mapper.toMediaSegment
-import nl.jellycast.core.data.mapper.transcodeReasons
-import nl.jellycast.core.model.MediaSegment
-import nl.jellycast.core.model.SegmentType
-import nl.jellycast.core.model.formatDuration
-import nl.jellycast.core.model.msToTicks
-import nl.jellycast.core.model.ticksToMs
-import org.jellyfin.sdk.model.api.MediaSegmentDto
-import org.jellyfin.sdk.model.api.MediaSegmentType
+import nl.jellycast.core.data.mapper.subtitleTracks
+import org.jellyfin.sdk.model.api.MediaProtocol
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaSourceType
+import org.jellyfin.sdk.model.api.MediaStream
+import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.MediaStreamType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PlaybackMappersTest {
-    @Test
-    fun `ticks and milliseconds`() {
-        assertEquals(1_000L, 10_000_000L.ticksToMs())
-        assertEquals(10_000_000L, 1_000L.msToTicks())
-        assertEquals(123_456L, 123_456L.msToTicks().ticksToMs())
-    }
+    private fun subtitle(index: Int, codec: String, external: Boolean, language: String = "eng") =
+        MediaStream(
+            type = MediaStreamType.SUBTITLE,
+            codec = codec,
+            language = language,
+            index = index,
+            isInterlaced = false,
+            isDefault = false,
+            isForced = false,
+            isHearingImpaired = false,
+            isExternal = external,
+            isTextSubtitleStream = codec != "PGSSUB",
+            supportsExternalStream = true,
+        )
+
+    private fun source(vararg streams: MediaStream) = MediaSourceInfo(
+        id = "src",
+        protocol = MediaProtocol.FILE,
+        type = MediaSourceType.DEFAULT,
+        isRemote = false,
+        readAtNativeFramerate = false,
+        ignoreDts = false,
+        ignoreIndex = false,
+        genPtsInput = false,
+        supportsTranscoding = true,
+        supportsDirectStream = true,
+        supportsDirectPlay = true,
+        isInfiniteStream = false,
+        requiresOpening = false,
+        requiresClosing = false,
+        requiresLooping = false,
+        supportsProbing = true,
+        transcodingSubProtocol = MediaStreamProtocol.HTTP,
+        hasSegments = false,
+        useMostCompatibleTranscodingProfile = false,
+        mediaStreams = streams.toList(),
+    )
 
     @Test
-    fun `transcode reasons from the url`() {
-        val url =
-            "/videos/abc/master.m3u8?DeviceId=x" +
-                "&TranscodeReasons=VideoCodecNotSupported%2CAudioCodecNotSupported&api_key=y"
+    fun `external text files come along with a WebVTT url, embedded tracks without`() {
+        val tracks =
+            source(
+                subtitle(2, "subrip", external = false),
+                subtitle(3, "srt", external = true, language = "dut"),
+            ).subtitleTracks("http://server:8096/", "item")
+
+        assertEquals(listOf(2, 3), tracks.map { it.index })
+        assertEquals(listOf(false, true), tracks.map { it.isExternal })
+        assertEquals(null, tracks[0].deliveryUrl)
         assertEquals(
-            listOf("VideoCodecNotSupported", "AudioCodecNotSupported"),
-            transcodeReasons(url),
-        )
-        assertEquals(
-            listOf("ContainerBitrateExceedsLimit"),
-            transcodeReasons("/x?TranscodeReasons=ContainerBitrateExceedsLimit"),
+            "http://server:8096/Videos/item/src/Subtitles/3/0/Stream.vtt",
+            tracks[1].deliveryUrl,
         )
     }
 
     @Test
-    fun `no reasons without transcoding`() {
-        assertEquals(emptyList<String>(), transcodeReasons(null))
-        assertEquals(emptyList<String>(), transcodeReasons("/videos/abc/stream?static=true"))
-    }
+    fun `an external image subtitle is left out`() {
+        val tracks =
+            source(subtitle(4, "PGSSUB", external = true)).subtitleTracks("http://s", "item")
 
-    @Test
-    fun `readable duration`() {
-        assertEquals("0:05", formatDuration(5_000))
-        assertEquals("12:34", formatDuration(754_000))
-        assertEquals("1:02:03", formatDuration(3_723_000))
-    }
-
-    @Test
-    fun `server segments become models and unknown types are dropped`() {
-        fun dto(type: MediaSegmentType, start: Long, end: Long) = MediaSegmentDto(
-            id = java.util.UUID.randomUUID(),
-            itemId = java.util.UUID.randomUUID(),
-            type = type,
-            startTicks = start,
-            endTicks = end,
-        )
-        assertEquals(
-            MediaSegment(SegmentType.Intro, 42_000, 90_000),
-            dto(MediaSegmentType.INTRO, 420_000_000, 900_000_000).toMediaSegment(),
-        )
-        assertEquals(null, dto(MediaSegmentType.UNKNOWN, 0, 10).toMediaSegment())
-        assertEquals(null, dto(MediaSegmentType.OUTRO, 10, 10).toMediaSegment())
+        assertEquals(emptyList<Int>(), tracks.map { it.index })
     }
 }

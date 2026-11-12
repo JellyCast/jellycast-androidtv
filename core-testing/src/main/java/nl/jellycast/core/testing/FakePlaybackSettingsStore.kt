@@ -42,6 +42,10 @@ class FakePlaybackSettingsStore(initial: PlaybackSettings = PlaybackSettings()) 
     override fun setSubtitleBackground(enabled: Boolean) =
         settings.update { it.copy(subtitleBackground = enabled) }
 
+    override fun setSubtitleDelay(itemId: String, streamIndex: Int, ms: Int) = settings.update {
+        it.copy(subtitleDelays = it.subtitleDelays.with(itemId, streamIndex, ms))
+    }
+
     override fun setTunneling(mode: FormatSupport) = settings.update { it.copy(tunneling = mode) }
 
     override fun setIgnoreVideoLevel(enabled: Boolean) =

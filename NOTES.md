@@ -85,6 +85,15 @@ The user assumes these are set correctly. Check them as soon as a test gives rea
 
 ## Decisions and findings per phase
 
+### Subtitle files next to the video, and a subtitle delay (2026-10-30)
+
+- **External files:** the server lists subtitle files next to the video (a downloaded `Film.nl.srt`) as external streams. Text files (SRT, VTT, ASS) are now in the plan with a WebVTT URL (`/Videos/{item}/{source}/Subtitles/{index}/0/Stream.vtt`) and, with direct play, go on the `MediaItem` as sidecars (`SubtitleConfiguration`, id `jellycast-external-<index>`). Media3 loads one only once it is selected; a failed load leaves it empty instead of stopping playback. External image files (`.sup`) stay out. `External` is still not in the DeviceProfile: that would make the server extract every embedded text track at each start; the app builds the URL itself.
+- **Matching:** the file's own tracks still match by file order among the embedded tracks only; sidecars match by their id, so the stream index survives a hand-over and remote `SetSubtitleStream`. With a transcode the server picks the track (WebVTT in HLS; an external ASS is burned in, as for embedded ASS).
+- **Delay** (Subtitles → Style → Delay on the TV: ←/→ 0.1 s, OK resets; a −/+ control under the subtitle list on mobile). Positive = later. Remembered per item and server stream index on the device (`subtitle_delays` in the playback DataStore, last 200). Not offered for image subtitles (PGS, VobSub, or anything burned in).
+  - `SubtitleOutput` sits between the player and the `SubtitleView`. Without a delay cues pass straight through. With one, the player's cue changes are stamped with the position they arrived at and shown that much later (50 ms tick, only while a delay or a file is active).
+  - **Earlier only for external files with direct play:** the app loads the whole WebVTT itself (`ExternalSubtitleLoader`, Media3's `WebvttParser`) and shows the cues at position − delay. Embedded and HLS cues arrive at their own time, so there the range is 0…+30 s. Known gap: right after a seek with a delay on an embedded track, a cue that started within the delay before the seek point is not shown.
+- Chromecast, TV 0.1.65 (2026-10-30): a test file was uploaded through `POST /Videos/{id}/Subtitles` (The Big Bang Theory 1x1, its own English track with "[EXT]" before each line). Started with `jellycast://play?…&subtitle=0`: direct play, the app reported subtitle stream 0 to the server and Media3 parsed the WebVTT (only `Unknown cue setting region:subtitle` warnings from the server's VTT). Not seen on screen: `screencap` of the Chromecast is black during playback. The delay and the mobile app (Tab 16 and A16 were not reachable over adb) are still to check on a device.
+
 ### Continue watching on the Google TV home screen: Watch Next is ignored (2026-10-25)
 
 - Built: every Home stack load (start, return from the player) writes next-up episodes and started movies (max. 10) to `TvContract.WatchNextPrograms`; a card opens `jellycast://play?item=…&start=…`. Sign-out clears them. Framework `TvContract` (minSdk 34), not `androidx.tvprovider`: its builders fail lint as restricted API.

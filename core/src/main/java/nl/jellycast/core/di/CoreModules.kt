@@ -43,6 +43,7 @@ import nl.jellycast.core.playback.AndroidCapabilitiesReader
 import nl.jellycast.core.playback.CapabilitiesReader
 import nl.jellycast.core.playback.DefaultPlaybackSettingsStore
 import nl.jellycast.core.playback.DefaultPlaybackTechProvider
+import nl.jellycast.core.playback.ExternalSubtitleLoader
 import nl.jellycast.core.playback.PlaybackPlanner
 import nl.jellycast.core.playback.PlaybackPreparer
 import nl.jellycast.core.playback.PlaybackReporter
@@ -50,6 +51,7 @@ import nl.jellycast.core.playback.PlaybackSettingsStore
 import nl.jellycast.core.playback.PlaybackStartLog
 import nl.jellycast.core.playback.PlaybackTechProvider
 import nl.jellycast.core.playback.PlayerFactory
+import nl.jellycast.core.playback.SubtitleFileLoader
 import okhttp3.OkHttpClient
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
@@ -159,6 +161,7 @@ private fun playbackModule(devTools: Boolean) = module {
         )
     }
     single { PlayerFactory(androidContext(), get(), enableEventLogging = devTools) }
+    single<SubtitleFileLoader> { ExternalSubtitleLoader(get(), get()) }
 }
 
 /** The app-wide coroutine scope, for work that must outlive a screen. */

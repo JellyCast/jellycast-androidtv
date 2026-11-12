@@ -41,6 +41,9 @@ data class SubtitleTrack(
     val isDefault: Boolean,
     val isForced: Boolean,
     val isHearingImpaired: Boolean = false,
+    /** A file next to the video; the player loads it from [deliveryUrl] as WebVTT. */
+    val isExternal: Boolean = false,
+    val deliveryUrl: String? = null,
 )
 
 data class VideoInfo(

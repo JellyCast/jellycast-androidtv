@@ -62,6 +62,7 @@ data class PlaybackSettings(
     val burnInAss: Boolean = false,
     val subtitleSize: SubtitleSize = SubtitleSize.Normal,
     val subtitleBackground: Boolean = false,
+    val subtitleDelays: SubtitleDelays = SubtitleDelays(),
     val downmixToStereo: Boolean = false,
     /** For chains that still click or drop out after a mode switch (usually an amplifier). */
     val startDelayMs: Int = 0,

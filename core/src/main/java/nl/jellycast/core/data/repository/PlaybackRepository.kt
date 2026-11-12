@@ -120,7 +120,7 @@ class DefaultPlaybackRepository(
                 container = source.container,
                 video = source.videoInfo(),
                 audioTracks = source.audioTracks(),
-                subtitleTracks = source.subtitleTracks(),
+                subtitleTracks = source.subtitleTracks(api.baseUrl.orEmpty(), request.itemId),
                 audioStreamIndex = request.audioStreamIndex ?: source.defaultAudioStreamIndex,
                 subtitleStreamIndex = request.subtitleStreamIndex?.takeIf { it >= 0 },
                 startPositionMs = request.startPositionMs ?: 0L,

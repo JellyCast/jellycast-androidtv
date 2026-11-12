@@ -126,6 +126,8 @@ private fun NowPlaying(
         }
         VideoSurface(
             player = engine.player,
+            plan = state.load?.plan,
+            subtitleDelayMs = rememberSubtitleDelay(state.load?.plan, engine.tracks)?.ms ?: 0,
             showsSubtitles = state.isExpanded || pip.isActive,
             modifier = Modifier.placeAt(videoRect),
         )
