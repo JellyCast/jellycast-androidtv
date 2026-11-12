@@ -2,6 +2,7 @@ package nl.jellycast.tv
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -40,6 +41,7 @@ import org.koin.android.ext.android.get
 import org.koin.compose.viewmodel.koinViewModel
 
 private const val SPLASH_FADE_MS = 200
+private const val STATE_SAVED_AT = "savedAtElapsedMs"
 
 class MainActivity : ComponentActivity() {
     private var linkRequest by mutableStateOf<PlayRequest?>(null)
@@ -53,7 +55,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Device test hooks: `--es debugSegments "intro:5-60,outro:1650-1721"` (seconds),
-        // `--ez debugMatchFrameRate false`, `--es debugPlayItem <id>`, `--el debugStartMs <ms>`.
+        // `--ez debugMatchFrameRate false`, `--es debugPlayItem <id>`, `--el debugStartMs <ms>`,
+        // `--el debugLongStandbyMs <ms>`.
+        if (BuildConfig.DEV_TOOLS && intent?.hasExtra("debugLongStandbyMs") == true) {
+            get<StandbyWatch>().longStandbyMs = intent.getLongExtra("debugLongStandbyMs", 0L)
+        }
         if (BuildConfig.DEV_TOOLS) {
             DebugSegments.override =
                 intent?.getStringExtra("debugSegments")?.let(::parseDebugSegments)
@@ -75,8 +81,43 @@ class MainActivity : ComponentActivity() {
     private fun debugStartMs(): Long =
         if (BuildConfig.DEV_TOOLS) intent?.getLongExtra("debugStartMs", 0L) ?: 0L else 0L
 
+    override fun onRestart() {
+        super.onRestart()
+        if (get<StandbyWatch>().takeLongStandby()) {
+            // Emptied before onStart, which would prepare the player of yesterday's video again.
+            setContent {}
+            startAfresh()
+        }
+    }
+
+    /**
+     * After a night in standby the screen from yesterday is no place to come back to, and its
+     * data is old: a new Activity starts on Home and loads everything again.
+     */
+    private fun startAfresh() {
+        val fresh =
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // A play link that woke the TV still plays.
+        if (linkRequest != null) fresh.data = intent?.data
+        startActivity(fresh)
+        finish()
+        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(STATE_SAVED_AT, SystemClock.elapsedRealtime())
+    }
+
+    /** Android killed the app in the background and now restores it: not after a long time. */
+    private fun Bundle.isFromLongAgo(): Boolean =
+        get<StandbyWatch>().isLong(since = getLong(STATE_SAVED_AT))
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState?.takeUnless { it.isFromLongAgo() })
+        // A new Activity is a fresh start already; a standby from before it doesn't count later.
+        get<StandbyWatch>().takeLongStandby()
         if (savedInstanceState == null) linkRequest = intent?.dataString?.let(::parsePlayLink)
         setContent {
             JellyCastTheme {

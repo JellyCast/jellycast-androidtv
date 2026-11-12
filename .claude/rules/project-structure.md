@@ -27,6 +27,7 @@ core-testing/src/main/java/nl/jellycast/core/testing/   # Fake*Repository, MainD
 tv/src/main/java/nl/jellycast/tv/       # :tv, this app
   JellyCastApp.kt                # Application: startKoin, Coil singleton
   MainActivity.kt               # the only Activity; host for JellyCastNavHost
+  StandbyWatch.kt               # how long the screen was off, for a fresh start after a long standby
   di/                           # Koin modules
   navigation/
     Destinations.kt             # @Serializable NavKeys (Home, Detail(itemId), Player(itemId), ...)

@@ -49,6 +49,10 @@ At the top is the bar with **Home · Series · Movies · Library**, and the gear
 | Series page | **Continue · S3 · E4** |
 | Movie detail | **Play** / **Resume** |
 | Player | The timeline |
+| Server not answering | **Try again** |
+
+- After the TV was in standby for half an hour or more, the app starts again on Home instead of where it stood. Watching, or standing still in a menu with the TV on, never does that.
+- When the server doesn't answer at the start, one screen says so, with **Try again** and **Other server**. It also keeps asking by itself and opens Home as soon as the server is back.
 
 ## Holding OK
 

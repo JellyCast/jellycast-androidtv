@@ -1,7 +1,12 @@
 package nl.jellycast.tv
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -26,6 +31,26 @@ class JellyCastApp :
         }
         // Before the first Activity, so it opens in the default language instead of the TV's.
         get<LanguageRepository>().applyDefaultIfUnset()
+        watchStandby(get())
+    }
+
+    /** For as long as the process lives: the screen also goes off while the app is not in view. */
+    private fun watchStandby(standby: StandbyWatch) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    when (intent.action) {
+                        Intent.ACTION_SCREEN_OFF -> standby.onScreenOff()
+                        Intent.ACTION_SCREEN_ON -> standby.onScreenOn()
+                    }
+                }
+            }
+        val filter =
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = get()

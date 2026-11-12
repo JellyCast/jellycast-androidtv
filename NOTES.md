@@ -2,6 +2,18 @@
 
 Decisions, known issues and codec findings. Newest first in each section.
 
+## A fresh start after standby, and a server that doesn't answer (TV, 2026-11-12)
+
+Findings of the user after a few weeks of use; the list for all apps is `../BEVINDINGEN-2026-11.md` (Dutch).
+
+- **Found by the user:** after the power button on the remote and a night, the app tried to go on where it stood: sometimes the video (which often failed), sometimes a screen halfway the menu.
+- **A long standby starts afresh.** `StandbyWatch` (fed by `ACTION_SCREEN_OFF`/`ACTION_SCREEN_ON`, registered in `JellyCastApp`) knows how long the screen was off. Coming back (`onRestart`) after 30 minutes or more, `MainActivity` starts a new Activity in a cleared task: Home, new ViewModels, everything loaded again. Watching a movie and standing still in a menu keep the screen on, also under the screensaver, so neither ever restarts; a shorter standby goes on where it stood. A play link that woke the TV is passed on to the new Activity.
+- The content is emptied before the restart: `onStart` would otherwise prepare yesterday's player again for a moment (seen in the start log: "Preparing" and "Stopped" 1.8 s later).
+- When Android killed the app meanwhile, the saved state gets the same half hour (`onSaveInstanceState` keeps the moment): older is not restored.
+- **A server that doesn't answer shows once, in place of the app.** `MainViewModel` asks `ServerStatusRepository` (now bound in `:tv` too) before the start screen, repeating a failed check for 8 s because the Wi-Fi needs a moment after standby (`isReachableWithin`). No answer: `ServerUnreachableScreen` in the sign-in layout, "Can't reach <server>", with Try again (focus) and Other server. It asks again every 5 s by itself and opens Home when the server is back. Before, every section loaded for a long time and failed on its own. On the LAN the check takes milliseconds and runs under the splash.
+- Device test hook: `--el debugLongStandbyMs <ms>` shortens the half hour (debug builds).
+- Checked on the Chromecast (debug, limit 10 s): 4 s standby on Movies stays on Movies in the same Activity; 16 s lands on Home in a new one, also from a playing video (position reported at the standby, no second "Preparing" after waking). Checked in the Google TV emulator with a dead proxy (`adb shell settings put global http_proxy 10.0.2.2:9`; airplane mode and `svc wifi` don't cut its ethernet): the screen after ~8 s, focus on Try again, ↓/↑ between the buttons, and Home by itself within seconds of removing the proxy. Release 0.1.66 on the Chromecast: cold start 613–717 ms (`am start -W`), hot 104 ms. Not checked: a real night in standby, and the killed-app path.
+
 ## Usage statistics and ads (2026-10-29)
 
 Both apps, the same as iOS (`../jellycast-ios/NOTES.md` → Decisions). Research, rules and design: `../RECLAME-EN-METING.md`; the service: `../jellycast-api`.

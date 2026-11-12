@@ -12,6 +12,7 @@ import nl.jellycast.core.model.ServiceClientInfo
 import nl.jellycast.core.model.TEST_SERVICE_ADDRESSES
 import nl.jellycast.tv.BuildConfig
 import nl.jellycast.tv.MainViewModel
+import nl.jellycast.tv.StandbyWatch
 import nl.jellycast.tv.feature.detail.MovieDetailViewModel
 import nl.jellycast.tv.feature.home.HomeSuggestionViewModel
 import nl.jellycast.tv.feature.home.HomeViewModel
@@ -43,6 +44,7 @@ val appModule =
         single<ServerStatusRepository> {
             DefaultServerAddressRepository(get(), get(), get(), get())
         }
+        single { StandbyWatch() }
     }
 
 val featureModules =
