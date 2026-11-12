@@ -18,6 +18,8 @@
     <string name="server_discovery_retry">Opnieuw zoeken</string>
     <string name="server_card_current">Huidige</string>
     <string name="server_card_unreachable">reageert niet</string>
+    <string name="server_unreachable_title">Kan %1$s niet bereiken</string>
+    <string name="server_unreachable_subtitle">Staat de server aan, en is deze tv verbonden met het netwerk?</string>
     <string name="server_card_too_old">Jellyfin %1$s, te oud</string>
     <string name="server_card_version">Jellyfin %1$s</string>
     <string name="server_back_to_discovery">Servers in je netwerk</string>

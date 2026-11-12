@@ -38,7 +38,8 @@ tv/src/main/java/nl/jellycast/tv/       # :tv, this app
     ui/                         # small shared UI helpers without design (e.g. focus utils)
   feature/
     consent/                    # UsageConsentScreen: the usage statistics question before the app
-    server/                     # ServerScreen: find or enter the server address and check it
+    server/                     # ServerScreen: find or enter the server address and check it;
+                                #   ServerUnreachableScreen: in place of the app while the server is silent
     login/                      # LoginScreen: Quick Connect and password
     home/                       # start screen: section bar (Home/Series/Movies/Library), always opens on Home;
                                 #   HomeSuggestion*: the Home section, the suggestion stack

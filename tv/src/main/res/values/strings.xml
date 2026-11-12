@@ -20,6 +20,8 @@
     <string name="server_discovery_retry">Search again</string>
     <string name="server_card_current">Current</string>
     <string name="server_card_unreachable">not responding</string>
+    <string name="server_unreachable_title">Can\'t reach %1$s</string>
+    <string name="server_unreachable_subtitle">Is the server on, and is this TV connected to the network?</string>
     <string name="server_card_too_old">Jellyfin %1$s, too old</string>
     <string name="server_card_version">Jellyfin %1$s</string>
     <string name="server_back_to_discovery">Servers on your network</string>

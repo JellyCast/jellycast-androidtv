@@ -34,6 +34,7 @@ import nl.jellycast.core.playback.PlaybackSettingsStore
 import nl.jellycast.tv.core.designsystem.component.BrandSplash
 import nl.jellycast.tv.core.designsystem.theme.JellyCastTheme
 import nl.jellycast.tv.feature.consent.UsageConsentScreen
+import nl.jellycast.tv.feature.server.ServerUnreachableScreen
 import nl.jellycast.tv.navigation.JellyCastNavHost
 import org.koin.android.ext.android.get
 import org.koin.compose.viewmodel.koinViewModel
@@ -92,7 +93,8 @@ class MainActivity : ComponentActivity() {
                 var splashDrawn by rememberSaveable { mutableStateOf(false) }
                 var splashDone by rememberSaveable { mutableStateOf(false) }
                 var splashSkipped by rememberSaveable { mutableStateOf(false) }
-                val showSplash = !splashSkipped && !(splashDone && uiState is MainUiState.Ready)
+                val showSplash =
+                    !splashSkipped && !(splashDone && uiState !is MainUiState.Loading)
 
                 Box(
                     Modifier
@@ -119,6 +121,15 @@ class MainActivity : ComponentActivity() {
                             debugStartMs = debugStartMs(),
                             linkRequest = linkRequest,
                             onLinkHandle = { linkRequest = null },
+                        )
+                    } else if (needsUsageChoice == false && splashOut &&
+                        state is MainUiState.ServerUnreachable
+                    ) {
+                        ServerUnreachableScreen(
+                            serverName = state.serverName,
+                            isChecking = state.isChecking,
+                            onRetry = viewModel::onRetryServer,
+                            onChangeServer = viewModel::onChangeServer,
                         )
                     }
                     AnimatedVisibility(

@@ -18,6 +18,8 @@
     <string name="server_discovery_retry">Buscar de nuevo</string>
     <string name="server_card_current">Actual</string>
     <string name="server_card_unreachable">no responde</string>
+    <string name="server_unreachable_title">No se puede conectar con %1$s</string>
+    <string name="server_unreachable_subtitle">¿Está encendido el servidor y está este televisor conectado a la red?</string>
     <string name="server_card_too_old">Jellyfin %1$s, demasiado antiguo</string>
     <string name="server_card_version">Jellyfin %1$s</string>
     <string name="server_back_to_discovery">Servidores en tu red</string>

@@ -2,6 +2,8 @@ package nl.jellycast.tv.di
 
 import nl.jellycast.core.common.HomeSectionLeaves
 import nl.jellycast.core.common.currentDeviceDetails
+import nl.jellycast.core.data.repository.DefaultServerAddressRepository
+import nl.jellycast.core.data.repository.ServerStatusRepository
 import nl.jellycast.core.data.repository.TvProviderWatchNextRepository
 import nl.jellycast.core.data.repository.WatchNextRepository
 import nl.jellycast.core.di.coreModules
@@ -38,6 +40,9 @@ val appModule =
         }
         single { HomeSectionLeaves() }
         single<WatchNextRepository> { TvProviderWatchNextRepository(androidContext(), get()) }
+        single<ServerStatusRepository> {
+            DefaultServerAddressRepository(get(), get(), get(), get())
+        }
     }
 
 val featureModules =
