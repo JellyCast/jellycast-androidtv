@@ -118,12 +118,8 @@ class DefaultRemoteControlRepository(
                 id = null,
                 data =
                     ClientCapabilitiesDto(
-                        playableMediaTypes = listOf(MediaType.VIDEO),
-                        supportedCommands =
-                            listOf(
-                                GeneralCommandType.SET_AUDIO_STREAM_INDEX,
-                                GeneralCommandType.SET_SUBTITLE_STREAM_INDEX,
-                            ),
+                        playableMediaTypes = listOf(MediaType.VIDEO, MediaType.AUDIO),
+                        supportedCommands = SupportedCommands,
                         supportsMediaControl = true,
                         supportsPersistentIdentifier = true,
                     ),
@@ -135,6 +131,20 @@ class DefaultRemoteControlRepository(
 
     private class SocketClosed(message: String) : Exception(message)
 }
+
+/** Every GeneralCommand the app acts on; others offer only these to control the TV. */
+private val SupportedCommands =
+    listOf(
+        GeneralCommandType.SET_AUDIO_STREAM_INDEX,
+        GeneralCommandType.SET_SUBTITLE_STREAM_INDEX,
+        GeneralCommandType.SET_VOLUME,
+        GeneralCommandType.VOLUME_UP,
+        GeneralCommandType.VOLUME_DOWN,
+        GeneralCommandType.MUTE,
+        GeneralCommandType.UNMUTE,
+        GeneralCommandType.TOGGLE_MUTE,
+        GeneralCommandType.DISPLAY_MESSAGE,
+    )
 
 private const val KEEP_ALIVE = """{"MessageType":"KeepAlive"}"""
 private const val NORMAL_CLOSURE = 1000

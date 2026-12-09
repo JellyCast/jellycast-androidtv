@@ -26,11 +26,13 @@ internal fun RemoteControlEffect(
     reporter: PlaybackReporter,
     onStop: () -> Unit,
     onPlayNext: () -> Unit,
+    onPlayPrevious: (() -> Unit)?,
     onPlayItem: (itemId: String, startPositionMs: Long, streams: StreamChoice) -> Unit,
     repository: RemoteControlRepository = koinInject(),
 ) {
     val currentOnStop by rememberUpdatedState(onStop)
     val currentOnPlayNext by rememberUpdatedState(onPlayNext)
+    val currentOnPlayPrevious by rememberUpdatedState(onPlayPrevious)
     val currentOnPlayItem by rememberUpdatedState(onPlayItem)
     val player = state.player
     LaunchedEffect(player, plan) {
@@ -43,6 +45,27 @@ internal fun RemoteControlEffect(
                 RemoteCommand.Stop -> currentOnStop()
 
                 RemoteCommand.NextEpisode -> currentOnPlayNext()
+
+                // As on any media remote: a few seconds in, "previous" restarts what plays.
+                RemoteCommand.PreviousEpisode -> {
+                    val previous = currentOnPlayPrevious
+                    val nearStart = activePlayer.currentPosition <= RESTART_BEFORE_PREVIOUS_MS
+                    if (previous != null && nearStart) previous() else activePlayer.seekTo(0)
+                }
+
+                is RemoteCommand.SetVolume -> state.setVolume(activePlayer, command.level / 100f)
+
+                is RemoteCommand.StepVolume ->
+                    state.setVolume(
+                        activePlayer,
+                        state.volume + if (command.up) VOLUME_STEP else -VOLUME_STEP,
+                    )
+
+                is RemoteCommand.Mute ->
+                    state.setVolume(activePlayer, muted = command.muted ?: !state.muted)
+
+                // Shown by the app wherever it is (RemotePlayEffect).
+                is RemoteCommand.DisplayMessage -> return@collect
 
                 is RemoteCommand.Play ->
                     currentOnPlayItem(command.itemId, command.startPositionMs, command.streams)
@@ -79,10 +102,14 @@ internal fun RemoteControlEffect(
                 activePlayer.currentPosition,
                 isPaused = !activePlayer.playWhenReady,
                 streams = state.streamsFor(plan),
+                volume = state.volumeState(),
             )
         }
     }
 }
+
+private const val RESTART_BEFORE_PREVIOUS_MS = 5_000L
+private const val VOLUME_STEP = 0.02f
 
 /** Only direct play has every track in the stream; otherwise the server would have to restart. */
 private fun ExoPlayer.chooseStreams(

@@ -7,10 +7,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -19,9 +24,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.delay
 import nl.jellycast.core.model.AuthState
 import nl.jellycast.core.model.HomeSection
 import nl.jellycast.core.model.PlayRequest
+import nl.jellycast.core.model.RemoteCommand
 import nl.jellycast.core.model.StreamChoice
 import nl.jellycast.tv.feature.detail.MovieDetailScreen
 import nl.jellycast.tv.feature.home.HomeScreen
@@ -71,12 +78,27 @@ fun JellyCastNavHost(
     }
 
     LaunchedEffect(authState) { backStack.followAuthState(authState) }
-    RemotePlayEffect(authState, backStack)
+    var message by remember { mutableStateOf<RemoteCommand.DisplayMessage?>(null) }
+    RemotePlayEffect(authState, backStack, onMessage = { message = it })
+    LaunchedEffect(message) {
+        val shown = message ?: return@LaunchedEffect
+        delay(shown.timeoutMs ?: DEFAULT_MESSAGE_MS)
+        message = null
+    }
 
+    Box(modifier) {
+        NavHostDisplay(backStack)
+        message?.let { RemoteMessage(it, Modifier.align(Alignment.TopCenter)) }
+    }
+}
+
+private const val DEFAULT_MESSAGE_MS = 5_000L
+
+@Composable
+private fun NavHostDisplay(backStack: NavBackStack<NavKey>) {
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
-        modifier = modifier,
         // Navigation 3 defaults to 700 ms.
         transitionSpec = { screenFade() },
         popTransitionSpec = { screenFade() },

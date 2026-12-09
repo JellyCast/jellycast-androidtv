@@ -15,6 +15,7 @@ import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandType
+import org.jellyfin.sdk.model.api.MessageCommand
 import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -65,6 +66,42 @@ class JellyfinRemoteSessionsApi(
                 RemoteCommand.NextEpisode ->
                     sessions.sendPlaystateCommand(sessionId, PlaystateCommand.NEXT_TRACK)
 
+                RemoteCommand.PreviousEpisode ->
+                    sessions.sendPlaystateCommand(sessionId, PlaystateCommand.PREVIOUS_TRACK)
+
+                is RemoteCommand.SetVolume ->
+                    sendGeneral(
+                        sessionId,
+                        GeneralCommandType.SET_VOLUME,
+                        mapOf(VOLUME_ARGUMENT to command.level.toString()),
+                    )
+
+                is RemoteCommand.StepVolume ->
+                    sendGeneral(
+                        sessionId,
+                        if (command.up) {
+                            GeneralCommandType.VOLUME_UP
+                        } else {
+                            GeneralCommandType.VOLUME_DOWN
+                        },
+                    )
+
+                is RemoteCommand.Mute ->
+                    sendGeneral(
+                        sessionId,
+                        when (command.muted) {
+                            true -> GeneralCommandType.MUTE
+                            false -> GeneralCommandType.UNMUTE
+                            null -> GeneralCommandType.TOGGLE_MUTE
+                        },
+                    )
+
+                is RemoteCommand.DisplayMessage ->
+                    sessions.sendMessageCommand(
+                        sessionId,
+                        MessageCommand(command.header, command.text, command.timeoutMs),
+                    )
+
                 is RemoteCommand.Seek ->
                     sessions.sendPlaystateCommand(
                         sessionId,
@@ -102,12 +139,16 @@ class JellyfinRemoteSessionsApi(
             .toRemoteTracks(session.preferredLanguages)
     }
 
-    private suspend fun sendIndex(sessionId: String, name: GeneralCommandType, index: Int) {
+    private suspend fun sendIndex(sessionId: String, name: GeneralCommandType, index: Int) =
+        sendGeneral(sessionId, name, mapOf(INDEX_ARGUMENT to index.toString()))
+
+    private suspend fun sendGeneral(
+        sessionId: String,
+        name: GeneralCommandType,
+        arguments: Map<String, String> = emptyMap(),
+    ) {
         val userId = userId() ?: throw IOException("Not signed in")
-        api.sessionApi.sendFullGeneralCommand(
-            sessionId,
-            GeneralCommand(name, userId, mapOf(INDEX_ARGUMENT to index.toString())),
-        )
+        api.sessionApi.sendFullGeneralCommand(sessionId, GeneralCommand(name, userId, arguments))
     }
 
     private suspend fun userId(): UUID? = store.session.first().userId?.toUUID()
@@ -126,5 +167,6 @@ class JellyfinRemoteSessionsApi(
     private companion object {
         const val SESSION_ACTIVITY_WINDOW_SECONDS = 300
         const val INDEX_ARGUMENT = "Index"
+        const val VOLUME_ARGUMENT = "Volume"
     }
 }

@@ -2,6 +2,23 @@
 
 Decisions, known issues and codec findings. Newest first in each section.
 
+## Now playing for other apps (TV, 2026-12-09)
+
+Goal: other apps (the user's home automation app reads `GET /Sessions`) see what plays on the TV and can control it; the same list as `../jellycast-webos/NOTES.md` → "Now playing for other apps".
+
+Already there: Playing at prepare, Progress every 10 s and on play/pause, Stopped on Back and when the app goes to the background (`onStopOrDispose`), the WebSocket with Playstate Pause, Unpause, PlayPause, Stop, Seek, NextTrack and the stream indexes, and a Media3 `MediaSession`.
+
+Added:
+
+- **Capabilities** (`RemoteControlRepository`): Video and Audio, and `SetVolume`, `VolumeUp/Down`, `Mute`, `Unmute`, `ToggleMute`, `DisplayMessage` next to the stream indexes. Audio is announced because it was asked for; the app has no music screens.
+- **Commands**: `PreviousTrack` plays the previous episode within the first 5 s, otherwise back to the start. Volume and mute set the player's own volume (`ExoPlayer.volume`), not the TV's; the level carries over to the next item. `DisplayMessage` shows at the top of any screen (`navigation/RemoteMessage.kt`) for `TimeoutMs` or 5 s.
+- **Reports**: `IsMuted` and `VolumeLevel`; a progress report right after a seek, a track change from the player menu and a volume change, not only after a remote command.
+- **`:mobile`** shares `RemoteCommand`, so its remote can send the new commands too (`RemoteSessionsApi`); no buttons for them yet.
+- **Device name**: unchanged. The SDK already sends the name set on the device (`Settings.Global.DEVICE_NAME`, else maker and model); the server shows "chromecast" because that is the Chromecast's own name. Rename it in Google TV's settings to change what other apps see.
+- **Not done**: `EventName` (not in the SDK's `PlaybackProgressInfo`, and Jellyfin 10.11 ignores it) and Media Session metadata (filling it in after the start means replacing the playing media item; not worth the risk for an extra).
+
+Checked 2026-12-09: unit tests and ktlint, release build 0.1.67. **Not yet on the Chromecast**: adb was refused (Wireless debugging needs pairing again).
+
 ## A fresh start after standby, and a server that doesn't answer (TV, 2026-11-12)
 
 Findings of the user after a few weeks of use; the list for all apps is `../BEVINDINGEN-2026-11.md` (Dutch).

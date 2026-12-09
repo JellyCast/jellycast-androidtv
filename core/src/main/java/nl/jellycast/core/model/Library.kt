@@ -161,5 +161,12 @@ fun nextEpisodeAfter(current: Episode, episodes: List<Episode>): Episode? {
     return if (index >= 0) ordered.getOrNull(index + 1) else null
 }
 
+/** The regular episode before [current] in (season, episode) order. */
+fun previousEpisodeBefore(current: Episode, episodes: List<Episode>): Episode? {
+    val ordered = episodes.regularInOrder()
+    val index = ordered.indexOfFirst { it.id == current.id }
+    return if (index > 0) ordered[index - 1] else null
+}
+
 private fun List<Episode>.regularInOrder(): List<Episode> = filter { (it.seasonNumber ?: 0) > 0 }
     .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))

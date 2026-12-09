@@ -16,6 +16,7 @@ import nl.jellycast.core.model.PlayableItem
 import nl.jellycast.core.model.PlaybackPlan
 import nl.jellycast.core.model.StreamChoice
 import nl.jellycast.core.model.nextEpisodeAfter
+import nl.jellycast.core.model.previousEpisodeBefore
 import nl.jellycast.core.playback.PlaybackFailure
 import nl.jellycast.core.playback.PlaybackFallback
 import nl.jellycast.core.playback.PlaybackPlanner
@@ -28,6 +29,7 @@ import timber.log.Timber
 data class PlayerInfo(
     val item: PlayableItem? = null,
     val nextEpisode: Episode? = null,
+    val previousEpisode: Episode? = null,
     val segments: List<MediaSegment> = emptyList(),
 )
 
@@ -132,6 +134,12 @@ class PlayerViewModel(
         loadInfo()
     }
 
+    /** From the start: going back means watching it again. */
+    fun onPlayPrevious() {
+        val previous = info.previousEpisode ?: return
+        onPlayItem(previous.id, 0, StreamChoice(null, null))
+    }
+
     fun onPlayNext() {
         val next = info.nextEpisode ?: return
         switchTo(next.id, next.startPositionMs(), PlayerInfo(item = PlayableItem.EpisodeItem(next)))
@@ -212,14 +220,15 @@ class PlayerViewModel(
             viewModelScope.launch {
                 val segments = async { library.getSegments(itemId) }
                 val item = library.getPlayable(itemId).getOrNull() ?: return@launch
-                val next =
-                    (item as? PlayableItem.EpisodeItem)?.episode?.let { episode ->
-                        val episodes =
-                            library.peekEpisodes(episode.seriesId)
-                                ?: library.getEpisodes(episode.seriesId).getOrNull()
-                        episodes?.let { nextEpisodeAfter(episode, it) }
+                val episode = (item as? PlayableItem.EpisodeItem)?.episode
+                val episodes =
+                    episode?.let {
+                        library.peekEpisodes(it.seriesId)
+                            ?: library.getEpisodes(it.seriesId).getOrNull()
                     }
-                info = PlayerInfo(item, next, segments.await())
+                val next = episodes?.let { nextEpisodeAfter(episode, it) }
+                val previous = episodes?.let { previousEpisodeBefore(episode, it) }
+                info = PlayerInfo(item, next, previous, segments.await())
                 _uiState.update { if (it is PlayerUiState.Ready) it.copy(info = info) else it }
             }
     }

@@ -35,15 +35,44 @@ private fun JsonObject.playstateCommand(): RemoteCommand? = when (string("Comman
     "PlayPause" -> RemoteCommand.PlayPause
     "Stop" -> RemoteCommand.Stop
     "NextTrack" -> RemoteCommand.NextEpisode
+    "PreviousTrack" -> RemoteCommand.PreviousEpisode
     "Seek" -> long("SeekPositionTicks")?.let { RemoteCommand.Seek(it.ticksToMs()) }
     else -> null
 }
 
 private fun JsonObject.generalCommand(): RemoteCommand? {
-    val index = (this["Arguments"] as? JsonObject)?.string("Index")?.toIntOrNull() ?: return null
+    val arguments = this["Arguments"] as? JsonObject
+    fun argument(key: String) = arguments?.string(key)
     return when (string("Name")) {
-        "SetAudioStreamIndex" -> RemoteCommand.SetAudioStream(index)
-        "SetSubtitleStreamIndex" -> RemoteCommand.SetSubtitleStream(index)
+        "SetAudioStreamIndex" ->
+            argument("Index")?.toIntOrNull()?.let { RemoteCommand.SetAudioStream(it) }
+
+        "SetSubtitleStreamIndex" ->
+            argument("Index")?.toIntOrNull()?.let { RemoteCommand.SetSubtitleStream(it) }
+
+        "SetVolume" ->
+            argument("Volume")?.toIntOrNull()?.let { RemoteCommand.SetVolume(it.coerceIn(0, 100)) }
+
+        "VolumeUp" -> RemoteCommand.StepVolume(up = true)
+
+        "VolumeDown" -> RemoteCommand.StepVolume(up = false)
+
+        "Mute" -> RemoteCommand.Mute(true)
+
+        "Unmute" -> RemoteCommand.Mute(false)
+
+        "ToggleMute" -> RemoteCommand.Mute(null)
+
+        "DisplayMessage" -> {
+            val header = argument("Header").orEmpty()
+            val text = argument("Text").orEmpty()
+            if (header.isBlank() && text.isBlank()) {
+                null
+            } else {
+                RemoteCommand.DisplayMessage(header, text, argument("TimeoutMs")?.toLongOrNull())
+            }
+        }
+
         else -> null
     }
 }

@@ -22,6 +22,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -44,6 +45,7 @@ import nl.jellycast.core.playback.StallAction
 import nl.jellycast.core.playback.StallDetector
 import nl.jellycast.core.playback.StallKind
 import nl.jellycast.core.playback.StartLogListener
+import nl.jellycast.core.playback.VolumeState
 import nl.jellycast.core.playback.applyTrackChoice
 import nl.jellycast.core.playback.classifyPlaybackFailure
 import nl.jellycast.core.playback.holdTracksUntilChosen
@@ -89,6 +91,24 @@ internal class PlayerSessionState {
     fun chooseStreams(plan: PlaybackPlan, streams: StreamChoice) {
         chosenStreams = plan to streams
     }
+
+    /** Set from another app; kept for the next item, which gets a new player. */
+    var volume = 1f
+        private set
+    var muted = false
+        private set
+
+    fun setVolume(player: ExoPlayer, volume: Float = this.volume, muted: Boolean = this.muted) {
+        this.volume = volume.coerceIn(0f, 1f)
+        this.muted = muted
+        applyVolume(player)
+    }
+
+    fun applyVolume(player: ExoPlayer) {
+        player.volume = if (muted) 0f else volume
+    }
+
+    fun volumeState() = VolumeState(level = (volume * 100).roundToInt(), isMuted = muted)
 }
 
 /**
@@ -185,8 +205,9 @@ internal fun rememberPlayerSession(
         }
         startLog.log("Preparing from ${plan.startPositionMs} ms")
         exoPlayer.setMediaItem(plan.toMediaItem(), plan.startPositionMs)
+        state.applyVolume(exoPlayer)
         exoPlayer.prepare()
-        reporter.start(plan, plan.startPositionMs)
+        reporter.start(plan, plan.startPositionMs, state.volumeState())
         state.player = exoPlayer
 
         onStopOrDispose {
@@ -233,6 +254,7 @@ internal fun rememberPlayerSession(
         isPlaying = state.isPlaying,
         plan = plan,
         streams = { state.streamsFor(plan) },
+        volume = state::volumeState,
         tunneled = tunneled,
         reporter = reporter,
         startLog = startLog,
@@ -248,6 +270,7 @@ private fun PlaybackWatchers(
     isPlaying: Boolean,
     plan: PlaybackPlan,
     streams: () -> StreamChoice,
+    volume: () -> VolumeState,
     tunneled: Boolean,
     reporter: PlaybackReporter,
     startLog: PlaybackStartLog,
@@ -257,6 +280,7 @@ private fun PlaybackWatchers(
     val currentOnStable by rememberUpdatedState(onStable)
     val currentOnError by rememberUpdatedState(onError)
     val currentStreams by rememberUpdatedState(streams)
+    val currentVolume by rememberUpdatedState(volume)
 
     LaunchedEffect(player, isPlaying) {
         if (player != null && isPlaying) {
@@ -274,6 +298,7 @@ private fun PlaybackWatchers(
                 activePlayer.currentPosition,
                 isPaused = !activePlayer.isPlaying,
                 streams = currentStreams(),
+                volume = currentVolume(),
             )
         }
     }

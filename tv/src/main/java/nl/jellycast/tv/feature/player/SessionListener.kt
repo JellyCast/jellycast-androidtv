@@ -75,7 +75,11 @@ internal class SessionListener(
             exoPlayer.applyTrackChoice(plan, tracks)
             state.tracksChosen = true
         } else if (tracksApplied) {
-            tracks.chosenStreams(plan)?.let { state.chooseStreams(plan, it) }
+            val chosen = tracks.chosenStreams(plan)
+            if (chosen != null && chosen != state.streamsFor(plan)) {
+                state.chooseStreams(plan, chosen)
+                report()
+            }
         }
         state.tracks = tracks
     }
@@ -84,11 +88,27 @@ internal class SessionListener(
         state.isPlaying = isPlaying
         if (isPlaying) checkPlayable()
         view.keepScreenOn = isPlaying
+        report(isPaused = !isPlaying)
+    }
+
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) report()
+    }
+
+    override fun onVolumeChanged(volume: Float) = report()
+
+    /** Right away, so other apps follow the TV without waiting for the next progress report. */
+    private fun report(isPaused: Boolean = !exoPlayer.isPlaying) {
         reporter.progress(
             plan,
             exoPlayer.currentPosition,
-            isPaused = !isPlaying,
+            isPaused = isPaused,
             streams = state.streamsFor(plan),
+            volume = state.volumeState(),
         )
     }
 

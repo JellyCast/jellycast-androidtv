@@ -382,17 +382,34 @@ class RemoteSessions(
 }
 
 private val RemoteCommand.changesItem: Boolean
-    get() = this is RemoteCommand.NextEpisode || this is RemoteCommand.Play
+    get() =
+        this is RemoteCommand.NextEpisode ||
+            this is RemoteCommand.PreviousEpisode ||
+            this is RemoteCommand.Play
 
 internal fun RemoteSession.applying(command: RemoteCommand, nowMs: Long): RemoteSession {
     val moved = copy(positionMs = positionAt(nowMs), checkedInAtMs = nowMs)
     return when (command) {
         RemoteCommand.Pause -> moved.copy(isPaused = true)
+
         RemoteCommand.Unpause -> moved.copy(isPaused = false)
+
         RemoteCommand.PlayPause -> moved.copy(isPaused = !isPaused)
+
         is RemoteCommand.Seek -> moved.copy(positionMs = command.positionMs)
+
         is RemoteCommand.SetAudioStream -> moved.copy(audioStreamIndex = command.index)
+
         is RemoteCommand.SetSubtitleStream -> moved.copy(subtitleStreamIndex = command.index)
-        RemoteCommand.Stop, RemoteCommand.NextEpisode, is RemoteCommand.Play -> moved
+
+        RemoteCommand.Stop,
+        RemoteCommand.NextEpisode,
+        RemoteCommand.PreviousEpisode,
+        is RemoteCommand.Play,
+        is RemoteCommand.SetVolume,
+        is RemoteCommand.StepVolume,
+        is RemoteCommand.Mute,
+        is RemoteCommand.DisplayMessage,
+        -> moved
     }
 }

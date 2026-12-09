@@ -71,6 +71,7 @@ fun PlayerScreen(
                 onError = viewModel::onPlaybackError,
                 onStable = viewModel::onPlaybackStable,
                 onPlayNext = viewModel::onPlayNext,
+                onPlayPrevious = viewModel::onPlayPrevious,
                 onPlayItem = viewModel::onPlayItem,
                 onNearEnd = viewModel::onNearEnd,
                 onExit = onExit,
@@ -87,6 +88,7 @@ private fun PlayerContent(
     onError: PlaybackErrorHandler,
     onStable: () -> Unit,
     onPlayNext: () -> Unit,
+    onPlayPrevious: () -> Unit,
     onPlayItem: (itemId: String, startPositionMs: Long, streams: StreamChoice) -> Unit,
     onNearEnd: () -> Unit,
     onExit: () -> Unit,
@@ -126,6 +128,7 @@ private fun PlayerContent(
         reporter,
         onStop = currentOnExit,
         onPlayNext = currentOnPlayNext,
+        onPlayPrevious = onPlayPrevious.takeIf { info.previousEpisode != null },
         onPlayItem = onPlayItem,
     )
 

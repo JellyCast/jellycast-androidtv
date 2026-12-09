@@ -68,10 +68,46 @@ class RemoteControlMappersTest {
         )
     }
 
+    private fun command(name: String, vararg arguments: Pair<String, String>): RemoteCommand? {
+        val json = arguments.joinToString(",") { (key, value) -> "\"$key\":\"$value\"" }
+        return parseRemoteCommand(
+            """{"MessageType":"GeneralCommand","Data":{"Name":"$name","Arguments":{$json}}}""",
+        )
+    }
+
+    @Test
+    fun `previous track goes to the previous episode`() {
+        assertEquals(RemoteCommand.PreviousEpisode, parseRemoteCommand(playstate("PreviousTrack")))
+    }
+
+    @Test
+    fun `volume commands map, with the level kept within 0 to 100`() {
+        assertEquals(RemoteCommand.SetVolume(35), command("SetVolume", "Volume" to "35"))
+        assertEquals(RemoteCommand.SetVolume(100), command("SetVolume", "Volume" to "140"))
+        assertEquals(RemoteCommand.StepVolume(up = false), command("VolumeDown"))
+        assertEquals(RemoteCommand.Mute(true), command("Mute"))
+        assertEquals(RemoteCommand.Mute(false), command("Unmute"))
+        assertEquals(RemoteCommand.Mute(null), command("ToggleMute"))
+    }
+
+    @Test
+    fun `a message carries its header, text and timeout`() {
+        assertEquals(
+            RemoteCommand.DisplayMessage("Homeboy", "Eten!", 5_000),
+            command(
+                "DisplayMessage",
+                "Header" to "Homeboy",
+                "Text" to "Eten!",
+                "TimeoutMs" to "5000",
+            ),
+        )
+    }
+
     @Test
     fun `what the player doesn't act on is ignored`() {
         assertNull(parseRemoteCommand(playstate("Rewind")))
-        assertNull(parseRemoteCommand(general("ToggleMute", "0")))
+        assertNull(parseRemoteCommand(general("GoHome", "0")))
+        assertNull(command("DisplayMessage"))
         assertNull(
             parseRemoteCommand(
                 """{"MessageType":"Play","Data":{"PlayCommand":"PlayNext","ItemIds":["a"]}}""",

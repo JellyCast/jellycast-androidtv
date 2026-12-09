@@ -40,7 +40,7 @@ class PlaybackReporter(private val api: ApiClient, appScope: CoroutineScope) {
         }
     }
 
-    fun start(plan: PlaybackPlan, positionMs: Long) = enqueue {
+    fun start(plan: PlaybackPlan, positionMs: Long, volume: VolumeState = VolumeState()) = enqueue {
         api.playStateApi.reportPlaybackStart(
             PlaybackStartInfo(
                 canSeek = true,
@@ -49,7 +49,8 @@ class PlaybackReporter(private val api: ApiClient, appScope: CoroutineScope) {
                 audioStreamIndex = plan.audioStreamIndex,
                 subtitleStreamIndex = plan.subtitleStreamIndex,
                 isPaused = false,
-                isMuted = false,
+                isMuted = volume.isMuted,
+                volumeLevel = volume.level,
                 positionTicks = positionMs.msToTicks(),
                 playMethod = plan.playMethod.toApi(),
                 playSessionId = plan.playSessionId,
@@ -64,9 +65,10 @@ class PlaybackReporter(private val api: ApiClient, appScope: CoroutineScope) {
         positionMs: Long,
         isPaused: Boolean,
         streams: StreamChoice = plan.streamChoice(),
+        volume: VolumeState = VolumeState(),
     ) {
         if (sessions.isStopped(plan)) return
-        enqueue { reportProgress(plan, positionMs, isPaused, streams) }
+        enqueue { reportProgress(plan, positionMs, isPaused, streams, volume) }
     }
 
     private suspend fun reportProgress(
@@ -74,6 +76,7 @@ class PlaybackReporter(private val api: ApiClient, appScope: CoroutineScope) {
         positionMs: Long,
         isPaused: Boolean,
         streams: StreamChoice,
+        volume: VolumeState,
     ) {
         api.playStateApi.reportPlaybackProgress(
             PlaybackProgressInfo(
@@ -83,7 +86,8 @@ class PlaybackReporter(private val api: ApiClient, appScope: CoroutineScope) {
                 audioStreamIndex = streams.audioStreamIndex,
                 subtitleStreamIndex = streams.subtitleStreamIndex,
                 isPaused = isPaused,
-                isMuted = false,
+                isMuted = volume.isMuted,
+                volumeLevel = volume.level,
                 positionTicks = positionMs.msToTicks(),
                 playMethod = plan.playMethod.toApi(),
                 playSessionId = plan.playSessionId,
@@ -126,6 +130,9 @@ class PlaybackReporter(private val api: ApiClient, appScope: CoroutineScope) {
         queue.trySend(report)
     }
 }
+
+/** The player's own volume as the server shows it: 0–100 and muted apart. */
+data class VolumeState(val level: Int = 100, val isMuted: Boolean = false)
 
 /**
  * The player still reports a pause when released; progress after the stop makes the server think

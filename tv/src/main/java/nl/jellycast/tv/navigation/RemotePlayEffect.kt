@@ -2,6 +2,8 @@ package nl.jellycast.tv.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -20,15 +22,17 @@ private val PresenceInterval = 60.seconds
 
 /**
  * While the app is in front, the iOS app can start something from any screen. In the player the
- * player's own listener handles every command, including play.
+ * player's own listener handles every command, including play. Messages show on any screen.
  */
 @Composable
 internal fun RemotePlayEffect(
     authState: AuthState?,
     backStack: NavBackStack<NavKey>,
+    onMessage: (RemoteCommand.DisplayMessage) -> Unit,
     repository: RemoteControlRepository = koinInject(),
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val currentOnMessage by rememberUpdatedState(onMessage)
     LaunchedEffect(authState is AuthState.LoggedIn) {
         if (authState !is AuthState.LoggedIn) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -39,6 +43,7 @@ internal fun RemotePlayEffect(
                 }
             }
             repository.getCommandStream().collect { command ->
+                if (command is RemoteCommand.DisplayMessage) currentOnMessage(command)
                 if (command is RemoteCommand.Play && backStack.lastOrNull() !is Player) {
                     backStack.add(
                         Player(
