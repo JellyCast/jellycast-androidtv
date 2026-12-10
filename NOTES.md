@@ -2,6 +2,10 @@
 
 Decisions, known issues and codec findings. Newest first in each section.
 
+## Remote control socket on Jellyfin 12 (both apps, 2026-12-11)
+
+On Jellyfin 12.4 the server log showed `"Token is required"` for `GET /socket` every 30 s: the socket sent its token as `?api_key=`, which 12.x ignores (REST worked, because the SDK sends `Authorization: MediaBrowser …, Token="…"`). The socket now sends that same header plus `?ApiKey=`; the header works on 10.x too, so there is no version check. A 401/403 on the handshake is logged once and retried only after a new token or after 30 minutes, instead of every 30 s. Streams and sidecar subtitles already went through the player's `Authorization` header; transcode URLs carry the `ApiKey` the server put in them. Not yet checked on the Chromecast (adb refused, 2026-12-11).
+
 ## Now playing for other apps (TV, 2026-12-09)
 
 Goal: other apps (the user's home automation app reads `GET /Sessions`) see what plays on the TV and can control it; the same list as `../jellycast-webos/NOTES.md` → "Now playing for other apps".

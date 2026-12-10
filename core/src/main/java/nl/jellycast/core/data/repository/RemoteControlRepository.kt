@@ -1,6 +1,7 @@
 package nl.jellycast.core.data.repository
 
 import java.net.URLEncoder
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
@@ -13,9 +14,11 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.jellycast.core.common.AppDispatchers
 import nl.jellycast.core.data.mapper.parseRemoteCommand
 import nl.jellycast.core.model.RemoteCommand
+import nl.jellycast.core.playback.authorizationHeader
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -57,8 +60,18 @@ class DefaultRemoteControlRepository(
     private val commands: Flow<RemoteCommand> =
         socketCommands()
             .retryWhen { cause, attempt ->
-                Timber.w(cause, "Remote control socket closed")
-                delay(ReconnectDelays.getOrElse(attempt.toInt()) { ReconnectDelays.last() })
+                if (cause is SocketRejected) {
+                    // Retrying with the same token only fills the server log with "Token is
+                    // required"; wait for a new token (sign-in) or try once more much later.
+                    Timber.e(
+                        "Remote control socket refused with HTTP %d; waiting for a new token",
+                        cause.status,
+                    )
+                    awaitNewToken(cause.token)
+                } else {
+                    Timber.w(cause, "Remote control socket closed")
+                    delay(ReconnectDelays.getOrElse(attempt.toInt()) { ReconnectDelays.last() })
+                }
                 true
             }.shareIn(appScope, SharingStarted.WhileSubscribed(StopAfter.inWholeMilliseconds))
 
@@ -66,7 +79,8 @@ class DefaultRemoteControlRepository(
 
     private fun socketCommands(): Flow<RemoteCommand> = callbackFlow {
         reportPresence()
-        val request = socketRequest() ?: throw IllegalStateException("Not signed in")
+        val token = api.accessToken ?: throw IllegalStateException("Not signed in")
+        val request = socketRequest(token) ?: throw IllegalStateException("Not signed in")
         val socket =
             httpClient.newWebSocket(
                 request,
@@ -84,7 +98,15 @@ class DefaultRemoteControlRepository(
                         t: Throwable,
                         response: Response?,
                     ) {
-                        close(t)
+                        val status = response?.code
+                        close(
+                            when {
+                                status != null && isAuthRejection(status) ->
+                                    SocketRejected(status, token)
+
+                                else -> t
+                            },
+                        )
                     }
                 },
             )
@@ -101,15 +123,21 @@ class DefaultRemoteControlRepository(
         }
     }
 
-    /** `ws(s)://server/socket?api_key=…&deviceId=…`; never logged, the token is in it. */
-    private fun socketRequest(): Request? {
+    private fun socketRequest(token: String): Request? {
         val baseUrl = api.baseUrl ?: return null
-        val token = api.accessToken ?: return null
-        val socketUrl =
-            baseUrl.trimEnd('/').replaceFirst("http", "ws") +
-                "/socket?api_key=" + URLEncoder.encode(token, "UTF-8") +
-                "&deviceId=" + URLEncoder.encode(api.deviceInfo.id, "UTF-8")
-        return Request.Builder().url(socketUrl).build()
+        return remoteControlSocketRequest(
+            baseUrl,
+            token,
+            api.deviceInfo.id,
+            api.authorizationHeader(),
+        )
+    }
+
+    /** Returns once [rejected] is no longer the token in use, or after [RejectedRetryAfter]. */
+    private suspend fun awaitNewToken(rejected: String) {
+        withTimeoutOrNull(RejectedRetryAfter) {
+            while (api.accessToken == rejected) delay(TokenCheckInterval)
+        }
     }
 
     override suspend fun reportPresence(): Unit = withContext(dispatchers.io) {
@@ -130,7 +158,41 @@ class DefaultRemoteControlRepository(
     }
 
     private class SocketClosed(message: String) : Exception(message)
+
+    /** The server refused the handshake: the token is missing, expired or revoked. */
+    private class SocketRejected(val status: Int, val token: String) :
+        Exception("WebSocket handshake refused with HTTP $status")
 }
+
+/**
+ * The remote control socket: `ws(s)://server/socket?ApiKey=…&deviceId=…` plus the same
+ * `Authorization: MediaBrowser …, Token="…"` header the REST calls send. Never logged, the token
+ * is in it.
+ *
+ * Jellyfin 12 ignores `api_key`, which made the TV's socket fail with "Token is required". The
+ * header is read by every Jellyfin version this app supports (10.x included), so the socket no
+ * longer depends on which query parameter the server knows; `ApiKey` is there for a proxy that
+ * drops the header on the upgrade request. OkHttp can set headers on a WebSocket, unlike a
+ * browser, so no version check is needed.
+ */
+internal fun remoteControlSocketRequest(
+    baseUrl: String,
+    token: String,
+    deviceId: String,
+    authorizationHeader: String,
+): Request {
+    val socketUrl =
+        baseUrl.trimEnd('/').replaceFirst("http", "ws") +
+            "/socket?ApiKey=" + URLEncoder.encode(token, "UTF-8") +
+            "&deviceId=" + URLEncoder.encode(deviceId, "UTF-8")
+    return Request.Builder()
+        .url(socketUrl)
+        .header("Authorization", authorizationHeader)
+        .build()
+}
+
+/** A refused handshake that the same token won't get past on a retry. */
+internal fun isAuthRejection(status: Int): Boolean = status == 401 || status == 403
 
 /** Every GeneralCommand the app acts on; others offer only these to control the TV. */
 private val SupportedCommands =
@@ -153,3 +215,5 @@ private const val NORMAL_CLOSURE = 1000
 private val KeepAliveInterval = 30.seconds
 private val StopAfter = 5.seconds
 private val ReconnectDelays = listOf(1.seconds, 2.seconds, 5.seconds, 10.seconds, 30.seconds)
+private val RejectedRetryAfter = 30.minutes
+private val TokenCheckInterval = 5.seconds
