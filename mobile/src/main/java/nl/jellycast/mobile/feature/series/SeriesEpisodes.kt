@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import nl.jellycast.core.model.Episode
+import nl.jellycast.core.model.ExpectedEpisode
 import nl.jellycast.core.model.Series
 import nl.jellycast.core.model.progress
 import nl.jellycast.core.model.remainingMs
@@ -46,6 +47,7 @@ import nl.jellycast.mobile.core.designsystem.component.pressable
 import nl.jellycast.mobile.core.designsystem.theme.JellyCastColors
 import nl.jellycast.mobile.core.designsystem.theme.JellyCastText
 import nl.jellycast.mobile.core.settings.RatingSource
+import nl.jellycast.mobile.core.ui.airDateText
 import nl.jellycast.mobile.core.ui.durationText
 import nl.jellycast.mobile.core.ui.remainingText
 import nl.jellycast.mobile.ui.downloads.DownloadButton
@@ -131,7 +133,11 @@ private fun SeasonChip(
                 color = color,
             )
             Text(
-                "${season.watchedCount}/${season.episodeCount}",
+                if (season.isAnnounced) {
+                    stringResource(R.string.series_expected)
+                } else {
+                    "${season.watchedCount}/${season.episodeCount}"
+                },
                 style = JellyCastText.Subheadline,
                 color = color.copy(alpha = 0.6f),
             )
@@ -215,6 +221,76 @@ internal fun EpisodeRow(
             )
         }
     }
+}
+
+/** An announced episode or season: nothing to play yet, so the row does not react to a tap. */
+@Composable
+internal fun ExpectedRow(
+    expected: ExpectedEpisode,
+    isLarge: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val stillWidth = if (isLarge) 192.dp else 136.dp
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (isLarge) 16.dp else 12.dp),
+    ) {
+        Box(
+            Modifier
+                .width(stillWidth)
+                .height(stillWidth / LANDSCAPE_RATIO)
+                .clip(CardShape)
+                .background(JellyCastColors.Surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_downloads_clock),
+                contentDescription = null,
+                tint = JellyCastColors.TextMuted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                expectedTitle(expected),
+                style = JellyCastText.Subheadline.copy(fontWeight = FontWeight.SemiBold),
+                color = JellyCastColors.TextMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                expectedStatus(expected),
+                style = JellyCastText.Footnote,
+                color = JellyCastColors.Accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun expectedTitle(expected: ExpectedEpisode): String {
+    val number = expected.episodeNumber ?: return stringResource(
+        R.string.series_season,
+        expected.seasonNumber,
+    )
+    val title = expected.title
+    return if (title == null) {
+        stringResource(R.string.series_expected_episode, number)
+    } else {
+        stringResource(R.string.series_episode_title, number, title)
+    }
+}
+
+/** "Expected · 25 Nov". */
+@Composable
+private fun expectedStatus(expected: ExpectedEpisode): String {
+    val date =
+        expected.airDate?.let { airDateText(it) }
+            ?: stringResource(R.string.series_expected_unknown)
+    return "${stringResource(R.string.series_expected)} · $date"
 }
 
 @Composable

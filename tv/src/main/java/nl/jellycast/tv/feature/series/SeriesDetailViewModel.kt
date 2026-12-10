@@ -13,22 +13,32 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nl.jellycast.core.common.LOAD_TIMEOUT_MS
+import nl.jellycast.core.data.repository.ExpectedEpisodesRepository
 import nl.jellycast.core.data.repository.LibraryRepository
 import nl.jellycast.core.model.Episode
+import nl.jellycast.core.model.ExpectedEpisode
 import nl.jellycast.core.model.PlayRequest
 import nl.jellycast.core.model.Series
 import nl.jellycast.core.model.continueEpisode
 import nl.jellycast.core.model.nextEpisodeAfter
 
-/** Season [number] 0 holds the specials. */
-data class Season(val number: Int, val episodes: List<Episode>) {
+/** Season [number] 0 holds the specials; a season with only [expected] is not in the library. */
+data class Season(
+    val number: Int,
+    val episodes: List<Episode>,
+    val expected: List<ExpectedEpisode> = emptyList(),
+) {
     val watchedCount: Int get() = episodes.count { it.isPlayed }
     val isWatched: Boolean get() = episodes.isNotEmpty() && watchedCount == episodes.size
     val key: String get() = "season-$number"
 
     // Built once here rather than per recomposition.
     val rowItems: List<SeasonRowItem> =
-        episodes.map { SeasonRowItem.EpisodeItem(it) } + SeasonRowItem.MarkSeason(key)
+        buildList {
+            episodes.forEach { add(SeasonRowItem.EpisodeItem(it)) }
+            if (episodes.isNotEmpty()) add(SeasonRowItem.MarkSeason(key))
+            expected.forEach { add(SeasonRowItem.Expected(it)) }
+        }
 }
 
 sealed interface SeasonRowItem {
@@ -41,6 +51,10 @@ sealed interface SeasonRowItem {
     data class MarkSeason(val seasonKey: String) : SeasonRowItem {
         override val key: String get() = "mark-$seasonKey"
     }
+
+    data class Expected(val episode: ExpectedEpisode) : SeasonRowItem {
+        override val key: String get() = episode.key
+    }
 }
 
 data class SeriesDetailUiState(
@@ -48,12 +62,14 @@ data class SeriesDetailUiState(
     /** `null` while the episodes are still loading. */
     val seasons: List<Season>? = null,
     val next: Episode? = null,
+    val expected: List<ExpectedEpisode> = emptyList(),
     val focusedEpisode: Episode? = null,
     val isError: Boolean = false,
     val playRequest: PlayRequest? = null,
 ) {
     val isWatched: Boolean
-        get() = !seasons.isNullOrEmpty() && seasons.all { it.isWatched }
+        get() = seasons.orEmpty().filter { it.episodes.isNotEmpty() }
+            .let { inLibrary -> inLibrary.isNotEmpty() && inLibrary.all { it.isWatched } }
 
     val markableNext: Episode?
         get() = next?.takeIf { !it.isPlayed && seasons != null }
@@ -77,8 +93,11 @@ data class SeriesDetailUiState(
                 (next?.resumePositionMs ?: 0) == 0L
 }
 
-class SeriesDetailViewModel(private val seriesId: String, private val library: LibraryRepository) :
-    ViewModel() {
+class SeriesDetailViewModel(
+    private val seriesId: String,
+    private val library: LibraryRepository,
+    private val expectedEpisodes: ExpectedEpisodesRepository,
+) : ViewModel() {
     private val _uiState =
         MutableStateFlow(
             SeriesDetailUiState(
@@ -91,6 +110,7 @@ class SeriesDetailViewModel(private val seriesId: String, private val library: L
 
     private var loadJob: Job? = null
     private var focusJob: Job? = null
+    private var expectedJob: Job? = null
 
     // While a write is in flight, an older load result must not overwrite the local state.
     private var writesInFlight = 0
@@ -210,7 +230,7 @@ class SeriesDetailViewModel(private val seriesId: String, private val library: L
                     }
                     current.copy(
                         series = loaded.first.getOrNull() ?: current.series,
-                        seasons = groupSeasons(episodes),
+                        seasons = groupSeasons(episodes, current.expected),
                         next = continueOrFirst(episodes),
                         focusedEpisode =
                             current.focusedEpisode?.let { old ->
@@ -220,6 +240,24 @@ class SeriesDetailViewModel(private val seriesId: String, private val library: L
                     )
                 }
                 _uiState.value.next?.let { library.warmUpMedia(it.id) }
+                episodes?.let { loadExpected(_uiState.value.series, it) }
+            }
+    }
+
+    /** Announced episodes come from outside the server; they only ever add rows at the bottom. */
+    private fun loadExpected(series: Series?, episodes: List<Episode>) {
+        if (series == null || expectedJob != null) return
+        expectedJob =
+            viewModelScope.launch {
+                val expected = expectedEpisodes.expected(series, episodes)
+                if (expected.isEmpty()) return@launch
+                _uiState.update { state ->
+                    val inLibrary = state.seasons.orEmpty().flatMap { it.episodes }
+                    state.copy(
+                        expected = expected,
+                        seasons = state.seasons?.let { groupSeasons(inLibrary, expected) },
+                    )
+                }
             }
     }
 }
@@ -240,7 +278,19 @@ private fun continueOrFirst(episodes: List<Episode>): Episode? =
         .minWithOrNull(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
 
 /** Seasons from 1 upwards, specials (season 0 or none) last. */
-internal fun groupSeasons(episodes: List<Episode>): List<Season> = episodes
-    .groupBy { it.seasonNumber ?: 0 }
-    .map { (number, list) -> Season(number, list.sortedBy { it.episodeNumber ?: Int.MAX_VALUE }) }
-    .sortedWith(compareBy<Season> { it.number == 0 }.thenBy { it.number })
+internal fun groupSeasons(
+    episodes: List<Episode>,
+    expected: List<ExpectedEpisode> = emptyList(),
+): List<Season> {
+    val inLibrary = episodes.groupBy { it.seasonNumber ?: 0 }
+    val announced = expected.groupBy { it.seasonNumber }
+    return (inLibrary.keys + announced.keys)
+        .map { number ->
+            Season(
+                number = number,
+                episodes = inLibrary[number].orEmpty()
+                    .sortedBy { it.episodeNumber ?: Int.MAX_VALUE },
+                expected = announced[number].orEmpty(),
+            )
+        }.sortedWith(compareBy<Season> { it.number == 0 }.thenBy { it.number })
+}

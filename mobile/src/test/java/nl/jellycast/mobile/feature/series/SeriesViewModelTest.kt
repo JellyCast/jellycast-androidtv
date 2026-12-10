@@ -1,11 +1,14 @@
 package nl.jellycast.mobile.feature.series
 
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import nl.jellycast.core.model.Episode
+import nl.jellycast.core.model.ExpectedEpisode
+import nl.jellycast.core.testing.FakeExpectedEpisodesRepository
 import nl.jellycast.core.testing.MainDispatcherRule
 import nl.jellycast.core.testing.testEpisode
 import nl.jellycast.core.testing.testSeries
@@ -46,12 +49,14 @@ class SeriesViewModelTest {
 
     private val connectivity = FakeSeriesConnectivity()
     private val preferences = FakeSeriesPreferences()
+    private val expectedEpisodes = FakeExpectedEpisodesRepository()
 
     private fun TestScope.viewModel(
         store: FakeLibraryStore,
         seriesId: String = "s1",
     ): SeriesViewModel {
-        val viewModel = SeriesViewModel(seriesId, store, connectivity, preferences)
+        val viewModel =
+            SeriesViewModel(seriesId, store, connectivity, preferences, expectedEpisodes)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -80,6 +85,32 @@ class SeriesViewModelTest {
         assertEquals(1, page.selectedSeason.number)
         assertEquals(listOf("e1", "e2"), page.selectedSeason.episodes.map { it.id })
         assertEquals(2, page.seasonCount)
+    }
+
+    @Test
+    fun `an announced season becomes a season of its own without counting as one`() = runTest {
+        expectedEpisodes.expected =
+            listOf(
+                ExpectedEpisode(2, 3, null, LocalDate.of(2026, 12, 1)),
+                ExpectedEpisode(3, null, null, null),
+            )
+        val store =
+            FakeLibraryStore(
+                series = listOf(series),
+                episodes = listOf(episode("e1", 1, 1), episode("e3", 2, 1)),
+            )
+
+        val page = viewModel(store).page()
+
+        assertEquals(listOf(1, 2, 3), page.seasons.map { it.number })
+        assertEquals(2, page.seasonCount)
+        assertEquals(
+            listOf(3),
+            page.seasons.first {
+                it.number == 2
+            }.expected.map { it.episodeNumber },
+        )
+        assertTrue(page.seasons.first { it.number == 3 }.isAnnounced)
     }
 
     @Test

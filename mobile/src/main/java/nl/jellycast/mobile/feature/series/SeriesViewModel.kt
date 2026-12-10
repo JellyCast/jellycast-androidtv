@@ -6,9 +6,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import nl.jellycast.core.data.repository.ExpectedEpisodesRepository
 import nl.jellycast.core.model.Episode
+import nl.jellycast.core.model.ExpectedEpisode
 import nl.jellycast.core.model.Series
 import nl.jellycast.mobile.core.library.LibrarySnapshot
 import nl.jellycast.mobile.core.library.LibraryStore
@@ -33,11 +37,17 @@ sealed interface SeriesUiState {
 /** What the main button says it plays. */
 enum class PlayKind { Continue, WatchAgain, Play }
 
-data class SeasonSummary(val number: Int, val episodes: List<Episode>) {
+/** A season with only [expected] episodes is announced but not in the library. */
+data class SeasonSummary(
+    val number: Int,
+    val episodes: List<Episode>,
+    val expected: List<ExpectedEpisode> = emptyList(),
+) {
     val episodeCount: Int get() = episodes.size
     val watchedCount: Int get() = episodes.count { it.isPlayed }
     val isWatched: Boolean get() = episodes.isNotEmpty() && episodes.all { it.isPlayed }
     val isSpecials: Boolean get() = number == 0
+    val isAnnounced: Boolean get() = episodes.isEmpty()
 }
 
 data class SeriesPage(
@@ -61,8 +71,10 @@ class SeriesViewModel(
     private val store: LibraryStore,
     connectivity: Connectivity,
     preferences: AppPreferences,
+    expectedEpisodes: ExpectedEpisodesRepository,
 ) : ViewModel() {
     private val chosenSeason = MutableStateFlow<Int?>(null)
+    private val expected = MutableStateFlow<List<ExpectedEpisode>>(emptyList())
 
     val uiState: StateFlow<SeriesUiState> =
         combine(
@@ -72,12 +84,14 @@ class SeriesViewModel(
             connectivity.isOffline,
             preferences.ratingSource,
         ) { snapshot, sync, season, offline, source ->
+            Inputs(snapshot, sync, season, offline, source)
+        }.combine(expected) { inputs, expected ->
             when {
-                snapshot != null ->
-                    page(snapshot, season, offline, source)?.let(SeriesUiState::Ready)
+                inputs.snapshot != null ->
+                    page(inputs, inputs.snapshot, expected)?.let(SeriesUiState::Ready)
                         ?: SeriesUiState.Missing
 
-                sync is SyncState.Failed -> SeriesUiState.Missing
+                inputs.sync is SyncState.Failed -> SeriesUiState.Missing
 
                 else -> SeriesUiState.Loading
             }
@@ -86,6 +100,15 @@ class SeriesViewModel(
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
             SeriesUiState.Loading,
         )
+
+    init {
+        viewModelScope.launch {
+            val snapshot = store.snapshot.filterNotNull().first()
+            val series = snapshot.seriesById[seriesId] ?: return@launch
+            val episodes = snapshot.episodesBySeries[seriesId].orEmpty()
+            expected.value = expectedEpisodes.expected(series, episodes)
+        }
+    }
 
     fun onSelectSeason(number: Int) {
         chosenSeason.value = number
@@ -101,22 +124,27 @@ class SeriesViewModel(
     }
 
     private fun page(
+        inputs: Inputs,
         snapshot: LibrarySnapshot,
-        chosenSeason: Int?,
-        isOffline: Boolean,
-        ratingSource: RatingSource,
+        expected: List<ExpectedEpisode>,
     ): SeriesPage? {
         val series = snapshot.seriesById[seriesId] ?: return null
         val progress = progressOf(series, snapshot.episodesBySeries[seriesId].orEmpty())
         val next = progress.next ?: progress.episodes.firstOrNull { (it.seasonNumber ?: 0) > 0 }
         if (next == null) return null
+        val announced = expected.groupBy { it.seasonNumber }
+        val numbers = progress.seasons + announced.keys.filter { it !in progress.seasons }.sorted()
         val seasons =
-            progress.seasons.map { number ->
-                SeasonSummary(number, progress.episodes.filter { (it.seasonNumber ?: 0) == number })
+            numbers.map { number ->
+                SeasonSummary(
+                    number = number,
+                    episodes = progress.episodes.filter { (it.seasonNumber ?: 0) == number },
+                    expected = announced[number].orEmpty(),
+                )
             }
         val defaultSeason = progress.next?.seasonNumber ?: progress.seasons.firstOrNull()
         val selected =
-            seasons.firstOrNull { it.number == chosenSeason }
+            seasons.firstOrNull { it.number == inputs.chosenSeason }
                 ?: seasons.firstOrNull { it.number == defaultSeason }
                 ?: seasons.first()
         return SeriesPage(
@@ -125,11 +153,11 @@ class SeriesViewModel(
             playKind = playKind(progress, next),
             nextEpisodeId = progress.next?.id,
             isWatched = progress.status == SeriesStatus.Watched,
-            seasonCount = seasons.count { !it.isSpecials },
+            seasonCount = seasons.count { !it.isSpecials && !it.isAnnounced },
             seasons = seasons,
             selectedSeason = selected,
-            isOffline = isOffline,
-            ratingSource = ratingSource,
+            isOffline = inputs.isOffline,
+            ratingSource = inputs.ratingSource,
         )
     }
 
@@ -139,5 +167,13 @@ class SeriesViewModel(
         else -> PlayKind.Play
     }
 }
+
+private data class Inputs(
+    val snapshot: LibrarySnapshot?,
+    val sync: SyncState,
+    val chosenSeason: Int?,
+    val isOffline: Boolean,
+    val ratingSource: RatingSource,
+)
 
 private const val STOP_TIMEOUT_MS = 5_000L

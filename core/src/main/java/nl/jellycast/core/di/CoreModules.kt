@@ -12,6 +12,7 @@ import nl.jellycast.core.data.AudioPassthrough
 import nl.jellycast.core.data.ResourceGenreNames
 import nl.jellycast.core.data.repository.AdRepository
 import nl.jellycast.core.data.repository.DefaultAdRepository
+import nl.jellycast.core.data.repository.DefaultExpectedEpisodesRepository
 import nl.jellycast.core.data.repository.DefaultLanguageRepository
 import nl.jellycast.core.data.repository.DefaultLibraryRepository
 import nl.jellycast.core.data.repository.DefaultPlaybackRepository
@@ -19,6 +20,7 @@ import nl.jellycast.core.data.repository.DefaultRemoteControlRepository
 import nl.jellycast.core.data.repository.DefaultSessionRepository
 import nl.jellycast.core.data.repository.DefaultUiPreferencesRepository
 import nl.jellycast.core.data.repository.DefaultUsageRepository
+import nl.jellycast.core.data.repository.ExpectedEpisodesRepository
 import nl.jellycast.core.data.repository.LanguageRepository
 import nl.jellycast.core.data.repository.LibraryRepository
 import nl.jellycast.core.data.repository.OriginalLanguageRepository
@@ -34,9 +36,11 @@ import nl.jellycast.core.datastore.UiPreferencesStore
 import nl.jellycast.core.model.GenreNames
 import nl.jellycast.core.model.ServiceClientInfo
 import nl.jellycast.core.network.HttpJellyCastService
+import nl.jellycast.core.network.HttpTvMazeService
 import nl.jellycast.core.network.ImageUrlBuilder
 import nl.jellycast.core.network.JellyCastService
 import nl.jellycast.core.network.JellyfinImageUrlBuilder
+import nl.jellycast.core.network.TvMazeService
 import nl.jellycast.core.network.createImageLoader
 import nl.jellycast.core.network.createJellyfinInstance
 import nl.jellycast.core.playback.AndroidCapabilitiesReader
@@ -117,6 +121,8 @@ private val dataModule =
         single<RemoteControlRepository> {
             DefaultRemoteControlRepository(get(), OkHttpClient(), get(), get(named(APP_SCOPE)))
         }
+        single<TvMazeService> { HttpTvMazeService(get<AppDispatchers>().io) }
+        singleOf(::DefaultExpectedEpisodesRepository) { bind<ExpectedEpisodesRepository>() }
         single<LanguageRepository> { DefaultLanguageRepository(androidContext()) }
         single<GenreNames> { ResourceGenreNames(androidContext(), get()) }
     }

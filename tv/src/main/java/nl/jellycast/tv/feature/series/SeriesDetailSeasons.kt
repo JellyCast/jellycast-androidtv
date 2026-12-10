@@ -56,6 +56,7 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import nl.jellycast.core.model.Artwork
 import nl.jellycast.core.model.Episode
+import nl.jellycast.core.model.ExpectedEpisode
 import nl.jellycast.core.model.PlayRequest
 import nl.jellycast.core.model.Series
 import nl.jellycast.core.model.progress
@@ -77,6 +78,7 @@ import nl.jellycast.tv.core.designsystem.component.skeletonBlock
 import nl.jellycast.tv.core.designsystem.theme.Dimens
 import nl.jellycast.tv.core.designsystem.theme.JellyCastColors
 import nl.jellycast.tv.core.designsystem.theme.JellyCastTheme
+import nl.jellycast.tv.core.ui.airDateText
 import nl.jellycast.tv.core.ui.episodeCode
 import nl.jellycast.tv.core.ui.genreName
 import nl.jellycast.tv.core.ui.remainingText
@@ -132,6 +134,13 @@ internal fun Seasons(
                                 onFocus = onFocusSeasonCard,
                                 modifier = itemModifier,
                             )
+
+                        is SeasonRowItem.Expected ->
+                            ExpectedCard(
+                                expected = item.episode,
+                                onFocus = onFocusSeasonCard,
+                                modifier = itemModifier,
+                            )
                     }
                 }
             }
@@ -157,7 +166,9 @@ private fun SeasonHeader(season: Season, modifier: Modifier = Modifier) {
         )
         Text(
             text =
-                if (season.watchedCount > 0) {
+                if (season.episodes.isEmpty()) {
+                    stringResource(R.string.series_expected)
+                } else if (season.watchedCount > 0) {
                     stringResource(
                         R.string.series_season_watched,
                         season.watchedCount,
@@ -248,6 +259,53 @@ private fun BoxScope.EpisodeProgress(progress: Float) {
             .height(3.dp)
             .progressBar(progress, track = JellyCastColors.Background.copy(alpha = 0.7f)),
     )
+}
+
+/**
+ * An announced episode or season. It takes focus so a season that is only expected can be reached
+ * with the remote; OK does nothing, because there is nothing to play yet.
+ */
+@Composable
+private fun ExpectedCard(
+    expected: ExpectedEpisode,
+    onFocus: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.width(Dimens.LandscapeWidth)) {
+        FocusCard(
+            onClick = {},
+            onFocus = onFocus,
+            modifier = Modifier.size(Dimens.LandscapeWidth, Dimens.LandscapeHeight),
+        ) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.series_expected),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = JellyCastColors.Accent,
+                )
+                Text(
+                    text = expected.airDate?.let { airDateText(it) }
+                        ?: stringResource(R.string.series_expected_unknown),
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+        }
+        Text(
+            text = listOfNotNull(expected.episodeNumber?.toString(), expected.title)
+                .joinToString("  ·  "),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
 }
 
 @Composable

@@ -21,4 +21,7 @@
     <string name="series_mark_watched">Markeren als gezien</string>
     <string name="series_mark_not_watched">Markeren als niet gezien</string>
     <string name="series_play_on">Afspelen op…</string>
+    <string name="series_expected">Verwacht</string>
+    <string name="series_expected_unknown">Datum nog onbekend</string>
+    <string name="series_expected_episode">Aflevering %1$d</string>
 </resources>

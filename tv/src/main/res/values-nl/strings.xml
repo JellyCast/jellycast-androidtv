@@ -120,6 +120,8 @@
     <string name="series_watched">Serie gezien</string>
     <string name="series_mark_season">Markeer seizoen als gezien</string>
     <string name="series_season_all_watched">Seizoen gezien</string>
+    <string name="series_expected">Verwacht</string>
+    <string name="series_expected_unknown">Datum nog onbekend</string>
     <plurals name="series_episode_count">
         <item quantity="one">%1$d aflevering</item>
         <item quantity="other">%1$d afleveringen</item>

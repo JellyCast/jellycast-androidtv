@@ -1,7 +1,12 @@
 package nl.jellycast.mobile.core.ui
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import nl.jellycast.core.model.Episode
 import nl.jellycast.mobile.R
 
@@ -33,4 +38,16 @@ fun episodeCode(episode: Episode): String {
         number != null -> stringResource(R.string.episode_number, number)
         else -> ""
     }
+}
+
+/** "25 Nov", with the year when it is not this year, in the app's language. */
+@Composable
+fun airDateText(date: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val skeleton = if (date.year == LocalDate.now().year) "dMMM" else "dMMMy"
+    val formatter =
+        remember(locale, skeleton) {
+            DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+        }
+    return formatter.format(date)
 }

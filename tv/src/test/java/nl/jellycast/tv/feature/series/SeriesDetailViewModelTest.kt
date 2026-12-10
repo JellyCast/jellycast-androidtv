@@ -1,9 +1,12 @@
 package nl.jellycast.tv.feature.series
 
+import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import nl.jellycast.core.model.ExpectedEpisode
 import nl.jellycast.core.model.PlayRequest
+import nl.jellycast.core.testing.FakeExpectedEpisodesRepository
 import nl.jellycast.core.testing.FakeLibraryRepository
 import nl.jellycast.core.testing.MainDispatcherRule
 import nl.jellycast.core.testing.testEpisode
@@ -27,6 +30,7 @@ class SeriesDetailViewModelTest {
             testEpisode("e2", "s1", season = 1, number = 2, resumePositionMs = 90_000),
             testEpisode("x1", "s1", season = 0, number = 1),
         )
+    private val expectedEpisodes = FakeExpectedEpisodesRepository()
     private val library =
         FakeLibraryRepository(
             series = listOf(show),
@@ -47,7 +51,7 @@ class SeriesDetailViewModelTest {
         library.cachedSeries["s1"] = show
         library.cachedEpisodes["s1"] = episodes
 
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
 
         assertEquals(show, viewModel.uiState.value.series)
         assertEquals(3, viewModel.uiState.value.seasons?.size)
@@ -55,7 +59,7 @@ class SeriesDetailViewModelTest {
 
     @Test
     fun `loading gives the seasons and the Continue button`() = runTest {
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         assertNull(viewModel.uiState.value.seasons)
 
         viewModel.onShown()
@@ -67,8 +71,30 @@ class SeriesDetailViewModelTest {
     }
 
     @Test
+    fun `expected episodes become cards in their season and a row of their own`() = runTest {
+        expectedEpisodes.expected =
+            listOf(
+                ExpectedEpisode(2, 2, "Next one", LocalDate.of(2026, 12, 1)),
+                ExpectedEpisode(3, null, null, null),
+            )
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
+
+        viewModel.onShown()
+
+        val seasons = viewModel.uiState.value.seasons.orEmpty()
+        assertEquals(listOf(1, 2, 3, 0), seasons.map { it.number })
+        val season2 = seasons.first { it.number == 2 }
+        assertEquals(
+            listOf("e3", "mark-season-2", "expected-2-2"),
+            season2.rowItems.map { it.key },
+        )
+        val announced = seasons.first { it.number == 3 }
+        assertEquals(listOf("expected-3-0"), announced.rowItems.map { it.key })
+    }
+
+    @Test
     fun `Continue resumes, a watched episode starts from the beginning`() = runTest {
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         viewModel.onShown()
 
         viewModel.onContinueClick()
@@ -82,7 +108,7 @@ class SeriesDetailViewModelTest {
     @Test
     fun `top block shows the episode only after 300 ms, Continue resets it`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            val viewModel = SeriesDetailViewModel("s1", library)
+            val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
             viewModel.onShown()
 
             viewModel.onFocusEpisode(episodes[0])
@@ -98,7 +124,7 @@ class SeriesDetailViewModelTest {
     @Test
     fun `error without episodes, then retry succeeds`() = runTest {
         library.failCount = 3
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
 
         viewModel.onShown()
         assertTrue(viewModel.uiState.value.isError)
@@ -121,7 +147,7 @@ class SeriesDetailViewModelTest {
 
     @Test
     fun `marking Continue as watched advances Continue and tells the server`() = runTest {
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         viewModel.onShown()
         // The server state after marking.
         library.episodes =
@@ -140,7 +166,7 @@ class SeriesDetailViewModelTest {
 
     @Test
     fun `a failed mark restores the state the server has`() = runTest {
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         viewModel.onShown()
         assertFalse(viewModel.uiState.value.markingNextHidesButton)
         library.failNext = true
@@ -156,7 +182,7 @@ class SeriesDetailViewModelTest {
     fun `no mark button once the last episode is watched`() = runTest {
         val last = testEpisode("e1", "s1", season = 1, number = 1)
         library.episodes = mapOf("s1" to listOf(last))
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         viewModel.onShown()
         assertTrue(viewModel.uiState.value.markingNextHidesButton)
         library.episodes = mapOf("s1" to listOf(last.copy(isPlayed = true)))
@@ -174,7 +200,7 @@ class SeriesDetailViewModelTest {
             testEpisode("b", "s1", season = 2, number = 2, seasonId = "sz2"),
         )
         library.episodes = mapOf("s1" to season2)
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         viewModel.onShown()
         library.gate = CompletableDeferred()
 
@@ -189,7 +215,7 @@ class SeriesDetailViewModelTest {
 
     @Test
     fun `series watched marks everything through the series id`() = runTest {
-        val viewModel = SeriesDetailViewModel("s1", library)
+        val viewModel = SeriesDetailViewModel("s1", library, expectedEpisodes)
         viewModel.onShown()
         library.gate = CompletableDeferred()
 

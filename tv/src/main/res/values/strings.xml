@@ -127,6 +127,8 @@
     <string name="series_watched">Series watched</string>
     <string name="series_mark_season">Mark season as watched</string>
     <string name="series_season_all_watched">Season watched</string>
+    <string name="series_expected">Expected</string>
+    <string name="series_expected_unknown">Date not known yet</string>
     <plurals name="series_episode_count">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>

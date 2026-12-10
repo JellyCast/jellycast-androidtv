@@ -1,8 +1,13 @@
 package nl.jellycast.tv.core.ui
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import nl.jellycast.core.common.genreStringRes
 import nl.jellycast.core.model.DynamicRange
 import nl.jellycast.core.model.Resolution
@@ -34,6 +39,18 @@ fun runtimeText(ms: Long): String {
 
 @Composable
 fun remainingText(ms: Long): String = stringResource(R.string.runtime_remaining, runtimeText(ms))
+
+/** "25 Nov", with the year when it is not this year, in the app's language. */
+@Composable
+fun airDateText(date: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val skeleton = if (date.year == LocalDate.now().year) "dMMM" else "dMMMy"
+    val formatter =
+        remember(locale, skeleton) {
+            DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+        }
+    return formatter.format(date)
+}
 
 @Composable
 fun seasonCountText(count: Int): String = pluralStringResource(R.plurals.season_count, count, count)

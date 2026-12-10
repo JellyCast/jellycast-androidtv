@@ -21,4 +21,7 @@
     <string name="series_mark_watched">Mark as watched</string>
     <string name="series_mark_not_watched">Mark as not watched</string>
     <string name="series_play_on">Play on…</string>
+    <string name="series_expected">Expected</string>
+    <string name="series_expected_unknown">Date not known yet</string>
+    <string name="series_expected_episode">Episode %1$d</string>
 </resources>

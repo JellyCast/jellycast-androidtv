@@ -23,6 +23,24 @@ Added:
 
 Checked 2026-12-09: unit tests and ktlint, release build 0.1.67. **Not yet on the Chromecast**: adb was refused (Wireless debugging needs pairing again).
 
+## Expected episodes and seasons on the series page (both apps, 2026-11-24)
+
+What a series page shows ends with the library; for a running series an announced season or a dated
+next episode now appears as "Expected" cards. Source, rules and what was checked per series:
+`../jellycast-ios/docs/upcoming.md`.
+
+- Jellyfin knows nothing about them (`isMissing=true` returns nothing on this server), and IMDb has
+  no usable public API. **TVmaze** does, free and without a key, and takes the IMDb id the library
+  already carries (31 of 31 series found).
+- `:core`: `TvMazeService` (OkHttp, lookup by IMDb id, then the show with `embed[]=episodes` and
+  `embed[]=seasons`), `ExpectedEpisodesRepository` (6 hours in memory, a failure 5 minutes) and the
+  pure rules in `model/Expected.kt`. A failure, a missing IMDb id or an unknown series shows nothing.
+- `:tv`: expected cards at the end of the season row (after "Mark season as watched"); an announced
+  season gets a row of its own with the hint "Expected". The card can take focus so that row is
+  reachable; OK does nothing. `:mobile`: an extra season chip and rows under the episode list.
+- Checked on the Chromecast (debug and release/R8): Landman shows "Season 3 · Expected · Date not
+  known yet", The Rings of Power shows cards 7 and 8 with "24 nov" after season 3.
+
 ## A fresh start after standby, and a server that doesn't answer (TV, 2026-11-12)
 
 Findings of the user after a few weeks of use; the list for all apps is `../BEVINDINGEN-2026-11.md` (Dutch).

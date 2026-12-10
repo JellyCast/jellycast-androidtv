@@ -123,6 +123,8 @@
     <string name="series_watched">Série vue</string>
     <string name="series_mark_season">Marquer la saison comme vue</string>
     <string name="series_season_all_watched">Saison vue</string>
+    <string name="series_expected">À venir</string>
+    <string name="series_expected_unknown">Date encore inconnue</string>
     <plurals name="series_episode_count">
         <item quantity="one">%1$d épisode</item>
         <item quantity="many">%1$d d\'épisodes</item>

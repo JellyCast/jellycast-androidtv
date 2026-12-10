@@ -58,7 +58,7 @@ val featureModules =
         viewModelOf(::LibraryViewModel)
         viewModelOf(::HomeSuggestionViewModel)
         viewModel { params -> MovieDetailViewModel(params.get(), get(), get()) }
-        viewModel { params -> SeriesDetailViewModel(params.get(), get()) }
+        viewModel { params -> SeriesDetailViewModel(params.get(), get(), get()) }
         viewModelOf(::SettingsViewModel)
         viewModelOf(::PlaybackSettingsViewModel)
         viewModel { params ->

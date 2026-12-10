@@ -212,6 +212,15 @@ private fun LazyListScope.tabContent(
                     ).padding(bottom = EpisodeSpacing),
                 )
             }
+            items(page.selectedSeason.expected, key = { it.key }) { expected ->
+                ExpectedRow(
+                    expected = expected,
+                    isLarge = isLarge,
+                    modifier = Modifier.padding(
+                        horizontal = margin,
+                    ).padding(bottom = EpisodeSpacing),
+                )
+            }
         }
 
         SeriesTab.Cast ->

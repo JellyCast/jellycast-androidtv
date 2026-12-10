@@ -22,4 +22,7 @@
     <string name="series_mark_watched">Marquer comme vu</string>
     <string name="series_mark_not_watched">Marquer comme non vu</string>
     <string name="series_play_on">Lire sur…</string>
+    <string name="series_expected">À venir</string>
+    <string name="series_expected_unknown">Date encore inconnue</string>
+    <string name="series_expected_episode">Épisode %1$d</string>
 </resources>
